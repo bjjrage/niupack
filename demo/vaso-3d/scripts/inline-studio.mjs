@@ -54,10 +54,12 @@ export function integrateStudioHome(source, moduleMarkup) {
   const section = id => source.match(new RegExp('<section\\b[^>]*\\bid="' + id + '"[\\s\\S]*?<\\/section>'))?.[0];
   const products = section('productos'), thermo = section('termoformados'), personalization = section('personalizacion');
   if (!products || !thermo || !personalization) throw new Error('No se encontró la estructura pública esperada.');
+  const language = source.match(/<html\b[^>]*\blang="([^"]+)"/)?.[1] ?? 'es';
+  const sideTitle = language.startsWith('en') ? 'CUSTOMIZE YOUR CUP' : language.startsWith('pt') ? 'PERSONALIZE SEU COPO' : 'PERSONALIZA TU VASO';
   const inserted = `<section class="section studio-section" id="configurador-3d" tabindex="-1" aria-labelledby="studio-studio-title">
     <div class="container">
       <p id="studio-product-notice" class="studio-product-notice" role="status" hidden></p>
-      <div id="${STUDIO_ROOT}" data-niu-studio data-id-prefix="${STUDIO_PREFIX}" data-studio="pending">${moduleMarkup}</div>
+      <div id="${STUDIO_ROOT}" data-niu-studio data-id-prefix="${STUDIO_PREFIX}" data-studio="pending">${moduleMarkup.replace(/(<section\b[^>]*class="viewer-column"[^>]*>)/, '$1<p class="studio-side-title">' + sideTitle + '</p>')}</div>
     </div>
   </section>`;
   return source.replace(thermo, '').replace(personalization, '')
