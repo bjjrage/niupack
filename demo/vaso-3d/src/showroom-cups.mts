@@ -8,44 +8,108 @@ const words = lang.startsWith('pt') ? ['Ficha técnica', 'Altura', 'Boca', 'Base
   lang === 'en' ? ['Specifications', 'Height', 'Rim', 'Base', 'Rotate'] :
   ['Ficha técnica', 'Altura', 'Boca', 'Base', 'Girar'];
 const styles = {
-  '9 oz': { brand: 'Nescafé Dolce Gusto', wrap: 'dolce', id: 'cup-9oz-double', trim: '#f5f1e7' },
-  '12 oz': { brand: 'Shell Café', wrap: 'shell', id: 'cup-12oz-double', trim: '#0f5049' },
+  '9 oz': { brand: 'Nescafé Dolce Gusto', wrap: 'dolce', id: 'cup-9oz-double', edge: '#f4f0e7' },
+  '12 oz': { brand: 'Shell Café', wrap: 'shell', id: 'cup-12oz-double', edge: '#0f4647' },
 } as const;
 
 type CupStyle = typeof styles[keyof typeof styles];
+
+function groundShadow() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const falloff = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  falloff.addColorStop(0, 'rgba(6, 5, 8, .63)');
+  falloff.addColorStop(.32, 'rgba(6, 5, 8, .38)');
+  falloff.addColorStop(.67, 'rgba(6, 5, 8, .09)');
+  falloff.addColorStop(1, 'rgba(6, 5, 8, 0)');
+  ctx.fillStyle = falloff;
+  ctx.fillRect(0, 0, 128, 128);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 1.27), material);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(.11, -.55, -.1);
+  return shadow;
+}
+
+// Add local paper occlusion where the rolled sleeve meets the exposed foot,
+// and where little light reaches the interior, independently of rotation.
+function shadeCup(parts: ReturnType<typeof createCupParts>) {
+  parts.group.traverse(object => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const points = object.geometry.getAttribute('position');
+    object.geometry.computeBoundingBox();
+    const range = object.geometry.boundingBox as THREE.Box3;
+    const height = Math.max(.001, range.max.y - range.min.y);
+    const colors = new Float32Array(points.count * 3);
+    for (let i = 0; i < points.count; i++) {
+      const y = (points.getY(i) - range.min.y) / height;
+      let shade = 1;
+      switch (object.name) {
+        case 'inner-wall': shade = .64 + .36 * Math.pow(y, .76); break;
+        case 'inner-floor': shade = .65; break;
+        case 'floor-underside': shade = .85; break;
+        case 'under-floor-wall': shade = .89 - .19 * y; break;
+        case 'exposed-inner-cup': shade = 1 - .21 * Math.pow(y, 4); break;
+        case 'printed-wall': shade = 1 - .07 * Math.exp(-y * 54); break;
+      }
+      colors.fill(shade, i * 3, i * 3 + 3);
+    }
+    object.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  });
+}
 
 function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
   const canvas = document.createElement('canvas');
   const renderer = createCupRenderer(canvas, true);
   const scene = new THREE.Scene();
-  const lighting = addCupLighting(scene, renderer);
+  const lighting = addCupLighting(scene, renderer, true);
   const { cupMaterials, grain } = createCupMaterials(null);
-  const sleeveTrim = cupMaterials.paper.clone();
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 12);
-  camera.position.set(0, .83, 4);
-  camera.lookAt(0,0,0);
+  const sleeveEdge = cupMaterials.paper.clone();
+  const printedPaper = new THREE.MeshPhysicalMaterial({
+    color: '#ffffff', roughness: .66, bumpMap: grain, bumpScale: .00055,
+    ior: 1.46, specularIntensity: .43, sheen: .23, sheenColor: new THREE.Color('#b9af9b'), sheenRoughness: .82,
+  });
+  const materials = { ...cupMaterials, exterior: printedPaper, sleeveEdge };
+  for (const material of Object.values(materials)) material.vertexColors = true;
+  cupMaterials.paper.color.set('#f7f6f1');
+  cupMaterials.inside.color.set('#f3eee1');
+  cupMaterials.bottom.color.set('#f3f0e7');
+  const camera = new THREE.PerspectiveCamera(30, 1, .04, 15);
+  const viewDirection = new THREE.Vector3(0, .2, 1).normalize();
+  const shadow = groundShadow();
+  scene.add(shadow);
 
   // Rotate the cup around its center in camera space, with no polar limits.
   // A quaternion keeps the axes responsive even after a full flip.
   const pivot = new THREE.Group();
   scene.add(pivot);
-  const screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-  const screenRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const verticalAxis = new THREE.Vector3(0, 1, 0);
+  const horizontalAxis = new THREE.Vector3(1, 0, 0);
   const rotation = new THREE.Quaternion();
   const textures = new Map<string, Promise<THREE.Texture>>();
   let cup: ReturnType<typeof createCupParts> | undefined;
   let currentRequest = 0;
   let contextLost = false;
-  const render = () => { if (!contextLost && host.clientHeight && host.clientWidth) renderer.render(scene, camera); };
+  const localUp = new THREE.Vector3();
+  const render = () => {
+    if (contextLost || !host.clientHeight || !host.clientWidth) return;
+    localUp.copy(verticalAxis).applyQuaternion(pivot.quaternion);
+    const tilt = 1 - Math.abs(localUp.y);
+    shadow.scale.set(1 + tilt * .13, 1 + tilt * .24, 1);
+    shadow.material.opacity = 1 - tilt * .36;
+    renderer.render(scene, camera);
+  };
 
   function resize() {
     if (!host.clientHeight || !host.clientWidth) return;
     const aspect = host.clientWidth / host.clientHeight;
     const half = Math.max(.84, .62 / aspect);
-    camera.left = -half * aspect;
-    camera.right = half * aspect;
-    camera.top = half;
-    camera.bottom = -half;
+    camera.aspect = aspect;
+    camera.position.copy(viewDirection).multiplyScalar(half / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.setSize(host.clientWidth, host.clientHeight, false);
@@ -53,8 +117,8 @@ function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
   }
 
   function rotate(horizontal: number, vertical: number) {
-    pivot.quaternion.premultiply(rotation.setFromAxisAngle(screenUp, horizontal));
-    pivot.quaternion.premultiply(rotation.setFromAxisAngle(screenRight, vertical)).normalize();
+    pivot.quaternion.premultiply(rotation.setFromAxisAngle(verticalAxis, horizontal));
+    pivot.quaternion.premultiply(rotation.setFromAxisAngle(horizontalAxis, vertical)).normalize();
     render();
   }
 
@@ -95,7 +159,8 @@ function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
     contextLost = false;
     lighting.refreshEnvironment();
     grain.needsUpdate = true;
-    if (cupMaterials.exterior.map) cupMaterials.exterior.map.needsUpdate = true;
+    if (printedPaper.map) printedPaper.map.needsUpdate = true;
+    shadow.material.map!.needsUpdate = true;
     onReady(Boolean(cup));
     resize();
   });
@@ -126,13 +191,15 @@ function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
       pivot.remove(cup.group);
       cup.disposeGeometry();
     }
-    cupMaterials.exterior.map = texture;
-    cupMaterials.exterior.needsUpdate = true;
-    sleeveTrim.color.set(style.trim);
+    printedPaper.map = texture;
+    printedPaper.needsUpdate = true;
+    sleeveEdge.color.set(style.edge);
 
-    cup = createCupParts(shape, { ...cupMaterials, sleeveTrim });
+    cup = createCupParts(shape, materials);
+    shadeCup(cup);
     cup.group.scale.setScalar(.9);
     cup.group.position.y = -model.heightMm / 200 * .9;
+    shadow.position.y = cup.group.position.y - .048;
     pivot.quaternion.identity();
     pivot.add(cup.group);
     onReady(!contextLost);

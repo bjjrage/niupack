@@ -29,7 +29,7 @@ export function createCupRenderer(canvas: HTMLCanvasElement, alpha = false) {
   return renderer;
 }
 
-export function addCupLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+export function addCupLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer, showroom = false) {
   function makeEnvironment() {
     const environment = new RoomEnvironment();
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -45,10 +45,10 @@ export function addCupLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer
   }
   let environment: THREE.WebGLRenderTarget | undefined;
   refreshEnvironment();
-  scene.environmentIntensity = 0.32;
-  scene.add(new THREE.HemisphereLight('#ffffff', '#9d9483', 1.45));
-  const key = new THREE.DirectionalLight('#fff8ed', 2.5);
-  key.position.set(-2.8, 4.5, 3.2);
+  scene.environmentIntensity = showroom ? .62 : .32;
+  scene.add(new THREE.HemisphereLight('#ffffff', '#9d9483', showroom ? .7 : 1.45));
+  const key = new THREE.DirectionalLight('#fff8ed', showroom ? 2.28 : 2.5);
+  key.position.set(-2.8, 4.5, showroom ? 2.2 : 3.2);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.left = -2.3; key.shadow.camera.right = 2.3;
@@ -57,7 +57,7 @@ export function addCupLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer
   key.shadow.normalBias = 0.018; key.shadow.bias = -0.0002;
   key.shadow.radius = 6;
   scene.add(key);
-  const fill = new THREE.DirectionalLight('#f4f7ff', 0.65);
+  const fill = new THREE.DirectionalLight('#f4f7ff', showroom ? .9 : .65);
   fill.position.set(3, 2, -1.4); scene.add(fill);
   return {
     refreshEnvironment,
