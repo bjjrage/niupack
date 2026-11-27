@@ -248,6 +248,10 @@ if (cupType && cupSize) {
     cupSize.dispatchEvent(new CustomEvent('custom-select-change', { bubbles: true }));
   };
   cupType.addEventListener('custom-select-change', updateCupSizes);
+  if (new URLSearchParams(location.search).get('pared') === 'doble') {
+    const option = cupType.querySelector('[data-value="doble"]');
+    if (option) setCustomSelectValue(cupType, 'doble', option.textContent);
+  }
   updateCupSizes();
 }
 

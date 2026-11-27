@@ -213,7 +213,7 @@ window.setupProductShowroom = function (carousel) {
           '24 oz': { src: 'assets/showroom/cup-single-24oz-v3.png', scale: '1.04', measureBounds: { left: 12.2, right: 12.2, top: 5.3, bottom: 7.6 } },
         },
         doble: {
-          all: { src: 'assets/showroom/cups-double-all-v3.png', scale: '1' },
+          all: { src: 'assets/showroom/cups-double-four-brands.webp', scale: '1' },
           '8 oz': { src: 'assets/showroom/cup-double-8oz-v3.png', scale: '.78', imageAspect: 1216 / 1294, measureBounds: { left: 15.1, right: 15, top: 7.7, bottom: 7.7 } },
           '12 oz': { src: 'assets/showroom/cup-double-12oz-v3.png', scale: '.96', imageAspect: 1145 / 1374, measureBounds: { left: 13.4, right: 13.4, top: 9, bottom: 5.7 } },
         },
@@ -342,6 +342,7 @@ window.setupProductShowroom = function (carousel) {
         const type = typeSelect.dataset.value === 'doble' ? 'doble' : 'simple';
         const selectedSize = sizeSelect.dataset.value;
         const size = selectedSize?.endsWith('oz') ? selectedSize : 'all';
+        figure.toggleAttribute('data-individual-size', size !== 'all');
         const variant = cupImages[type][size];
         const selection = `${typeSelect.querySelector('.custom-select-trigger').textContent}, ${sizeSelect.querySelector('.custom-select-trigger').textContent}`;
         const dimensions = cupDimensions[size];
@@ -464,6 +465,7 @@ window.setupProductShowroom = function (carousel) {
         const type = typeSelect.dataset.value || 'pico';
         const selectedSize = sizeSelect.dataset.value;
         const size = selectedSize?.endsWith('oz') ? selectedSize : 'all';
+        figure.toggleAttribute('data-individual-size', size !== 'all');
         const variant = lidImages[type]?.[size] || lidImages[type]?.all || lidImages.pico.all;
         const selection = `${typeSelect.querySelector('.custom-select-trigger').textContent}, ${sizeSelect.querySelector('.custom-select-trigger').textContent}`;
         const dimensions = lidDimensions[size];
@@ -548,6 +550,7 @@ window.setupProductShowroom = function (carousel) {
 
       function updateTrayVisual() {
         const size = traySizeKey();
+        figure.toggleAttribute('data-individual-size', size !== 'all');
         const variant = trayImages[size] || trayImages.all;
         const selection = sizeSelect.querySelector('.custom-select-trigger').textContent;
         const dimensions = trayDimensions[size];
@@ -752,6 +755,7 @@ window.setupProductShowroom = function (carousel) {
       function updateBowlVisual() {
         const selectedSize = sizeSelect.dataset.value;
         const size = selectedSize === 'Todos' || selectedSize === 'All' ? 'all' : selectedSize;
+        figure.toggleAttribute('data-individual-size', size !== 'all');
         const variant = bowlImages[size];
         const selection = sizeSelect.querySelector('.custom-select-trigger').textContent;
         const dimensions = bowlDimensions[size];
