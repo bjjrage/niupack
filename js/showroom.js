@@ -104,6 +104,12 @@ window.setupProductShowroom = function (carousel) {
     measures.style.setProperty('--measure-object-bottom', `${bounds.bottom}%`);
   }
 
+  function setArtwork(image, src, size, cover) {
+    if (size === 'all') image.dataset.cover = cover;
+    else delete image.dataset.cover;
+    image.src = src;
+  }
+
   function setVisualSelectValue(select, value) {
     if (!select) return;
     const options = [...select.querySelectorAll('.custom-select-option')];
@@ -134,6 +140,7 @@ window.setupProductShowroom = function (carousel) {
     figure.type = 'button';
     figure.className = 'showroom-product';
     figure.setAttribute('aria-label', `${copy.explore} ${names[index]}`);
+    image.dataset.cover = isBowlCard ? 'bowls' : isTrayCard ? 'trays' : 'standard';
     image.draggable = false;
     figure.append(image);
     if (isCupCard || isLidCard || isTrayCard) {
@@ -150,6 +157,7 @@ window.setupProductShowroom = function (carousel) {
     panel.setAttribute('aria-labelledby', `showroom-tab-${index}`);
     panel.innerHTML = `<p class="showroom-kicker">${copy.madeForBrand}</p>`;
     panel.append(card.querySelector('h3'), card.querySelector('p'), card.querySelector('.product-fields'));
+    if (isCupCard || isBowlCard) figure.classList.add('has-size-rail');
     if (isCupCard) {
       const typeSelect = panel.querySelector('[data-cup-type]');
       const sizeSelect = panel.querySelector('[data-cup-size]');
@@ -302,7 +310,7 @@ window.setupProductShowroom = function (carousel) {
           const targetPosition = advancing ? 'next' : 'previous';
           const oppositePosition = advancing ? 'previous' : 'next';
           const centerX = -50 + progress * 24;
-          const centerZ = 150 - amount * 310;
+          const centerZ = 60 - amount * 220;
           figure.style.transform = `translate(${centerX}%, -48%) translateZ(${centerZ}px) rotateY(${progress * 16}deg) scale(${1 - amount * .14})`;
           figure.style.opacity = String(1 - amount * .28);
           railItems.forEach(item => {
@@ -311,7 +319,7 @@ window.setupProductShowroom = function (carousel) {
               const startX = advancing ? -8 : -92;
               const x = startX + ((-50 - startX) * amount);
               const startRotate = advancing ? -18 : 18;
-              item.button.style.transform = `translate(${x}%, -50%) translateZ(${-220 + amount * 370}px) rotateY(${startRotate * (1 - amount)}deg) scale(${.78 + amount * .22})`;
+              item.button.style.transform = `translate(${x}%, -50%) translateZ(${-220 + amount * 280}px) rotateY(${startRotate * (1 - amount)}deg) scale(${.78 + amount * .22})`;
               item.button.style.opacity = String(.46 + amount * .5);
               item.button.style.filter = `saturate(${.72 + amount * .28}) brightness(${.76 + amount * .24}) blur(${1 - amount}px)`;
               item.button.style.zIndex = '4';
@@ -340,10 +348,8 @@ window.setupProductShowroom = function (carousel) {
 
       function updateCupVisual() {
         const type = typeSelect.dataset.value === 'doble' ? 'doble' : 'simple';
-        figure.dataset.cover = type;
         const selectedSize = sizeSelect.dataset.value;
         const size = selectedSize?.endsWith('oz') ? selectedSize : 'all';
-        figure.toggleAttribute('data-individual-size', size !== 'all');
         const variant = cupImages[type][size];
         const selection = `${typeSelect.querySelector('.custom-select-trigger').textContent}, ${sizeSelect.querySelector('.custom-select-trigger').textContent}`;
         const dimensions = cupDimensions[size];
@@ -362,7 +368,7 @@ window.setupProductShowroom = function (carousel) {
         if (carousel.classList.contains('is-drag-commit')) {
           const inactive = currentImage === image ? nextImage : image;
           inactive.classList.remove('is-current', 'is-exiting');
-          currentImage.src = variant.src;
+          setArtwork(currentImage, variant.src, size, type);
           currentImage.alt = selection;
           currentImage.style.setProperty('--cup-display-scale', variant.scale);
           currentImage.style.setProperty('--cup-display-width-scale', variant.widthScale || '1');
@@ -379,7 +385,7 @@ window.setupProductShowroom = function (carousel) {
           if (request !== requestedImage) return;
           const incoming = currentImage === image ? nextImage : image;
           incoming.classList.remove('is-current', 'is-exiting');
-          incoming.src = variant.src;
+          setArtwork(incoming, variant.src, size, type);
           incoming.alt = selection;
           incoming.style.setProperty('--cup-display-scale', variant.scale);
           incoming.style.setProperty('--cup-display-width-scale', variant.widthScale || '1');
@@ -466,7 +472,6 @@ window.setupProductShowroom = function (carousel) {
         const type = typeSelect.dataset.value || 'pico';
         const selectedSize = sizeSelect.dataset.value;
         const size = selectedSize?.endsWith('oz') ? selectedSize : 'all';
-        figure.toggleAttribute('data-individual-size', size !== 'all');
         const variant = lidImages[type]?.[size] || lidImages[type]?.all || lidImages.pico.all;
         const selection = `${typeSelect.querySelector('.custom-select-trigger').textContent}, ${sizeSelect.querySelector('.custom-select-trigger').textContent}`;
         const dimensions = lidDimensions[size];
@@ -480,7 +485,7 @@ window.setupProductShowroom = function (carousel) {
           if (request !== requestedImage) return;
           const incoming = currentImage === image ? nextImage : image;
           incoming.classList.remove('is-current', 'is-exiting');
-          incoming.src = variant.src;
+          setArtwork(incoming, variant.src, size, 'standard');
           incoming.alt = selection;
           incoming.style.setProperty('--cup-display-scale', variant.scale);
           void incoming.offsetWidth;
@@ -508,7 +513,6 @@ window.setupProductShowroom = function (carousel) {
       image.style.setProperty('--cup-display-scale', '1');
       queueMicrotask(updateLidVisual);
     } else if (isTrayCard) {
-      figure.dataset.cover = 'trays';
       const sizeSelect = panel.querySelector('[data-tray-size]');
       const nextImage = document.createElement('img');
       nextImage.className = 'showroom-cup-image';
@@ -552,7 +556,6 @@ window.setupProductShowroom = function (carousel) {
 
       function updateTrayVisual() {
         const size = traySizeKey();
-        figure.toggleAttribute('data-individual-size', size !== 'all');
         const variant = trayImages[size] || trayImages.all;
         const selection = sizeSelect.querySelector('.custom-select-trigger').textContent;
         const dimensions = trayDimensions[size];
@@ -566,7 +569,7 @@ window.setupProductShowroom = function (carousel) {
           if (request !== requestedImage) return;
           const incoming = currentImage === image ? nextImage : image;
           incoming.classList.remove('is-current', 'is-exiting');
-          incoming.src = variant.src;
+          setArtwork(incoming, variant.src, size, 'trays');
           incoming.alt = selection;
           incoming.style.setProperty('--cup-display-scale', variant.scale);
           void incoming.offsetWidth;
@@ -592,7 +595,6 @@ window.setupProductShowroom = function (carousel) {
       image.style.setProperty('--cup-display-scale', '1');
       queueMicrotask(updateTrayVisual);
     } else if (isBowlCard) {
-      figure.dataset.cover = 'bowls';
       const sizeSelect = panel.querySelector('[data-bowl-size]');
       const nextImage = document.createElement('img');
       nextImage.className = 'showroom-cup-image';
@@ -719,7 +721,7 @@ window.setupProductShowroom = function (carousel) {
           const targetPosition = advancing ? 'next' : 'previous';
           const oppositePosition = advancing ? 'previous' : 'next';
           const centerX = -50 + progress * 24;
-          const centerZ = 150 - amount * 310;
+          const centerZ = 60 - amount * 220;
           figure.style.transform = `translate(${centerX}%, -48%) translateZ(${centerZ}px) rotateY(${progress * 16}deg) scale(${1 - amount * .14})`;
           figure.style.opacity = String(1 - amount * .28);
           bowlRailItems.forEach(item => {
@@ -728,7 +730,7 @@ window.setupProductShowroom = function (carousel) {
               const startX = advancing ? -8 : -92;
               const x = startX + ((-50 - startX) * amount);
               const startRotate = advancing ? -18 : 18;
-              item.button.style.transform = `translate(${x}%, -50%) translateZ(${-220 + amount * 370}px) rotateY(${startRotate * (1 - amount)}deg) scale(${.78 + amount * .22})`;
+              item.button.style.transform = `translate(${x}%, -50%) translateZ(${-220 + amount * 280}px) rotateY(${startRotate * (1 - amount)}deg) scale(${.78 + amount * .22})`;
               item.button.style.opacity = String(.46 + amount * .5);
               item.button.style.filter = `saturate(${.72 + amount * .28}) brightness(${.76 + amount * .24}) blur(${1 - amount}px)`;
               item.button.style.zIndex = '4';
@@ -758,7 +760,6 @@ window.setupProductShowroom = function (carousel) {
       function updateBowlVisual() {
         const selectedSize = sizeSelect.dataset.value;
         const size = selectedSize === 'Todos' || selectedSize === 'All' ? 'all' : selectedSize;
-        figure.toggleAttribute('data-individual-size', size !== 'all');
         const variant = bowlImages[size];
         const selection = sizeSelect.querySelector('.custom-select-trigger').textContent;
         const dimensions = bowlDimensions[size];
@@ -776,7 +777,7 @@ window.setupProductShowroom = function (carousel) {
         if (carousel.classList.contains('is-drag-commit')) {
           const inactive = currentImage === image ? nextImage : image;
           inactive.classList.remove('is-current', 'is-exiting');
-          currentImage.src = variant.src;
+          setArtwork(currentImage, variant.src, size, 'bowls');
           currentImage.alt = selection;
           currentImage.style.setProperty('--cup-display-scale', variant.scale);
           currentImage.style.setProperty('--cup-display-width-scale', variant.widthScale || '1');
@@ -793,7 +794,7 @@ window.setupProductShowroom = function (carousel) {
           if (request !== requestedImage) return;
           const incoming = currentImage === image ? nextImage : image;
           incoming.classList.remove('is-current', 'is-exiting');
-          incoming.src = variant.src;
+          setArtwork(incoming, variant.src, size, 'bowls');
           incoming.alt = selection;
           incoming.style.setProperty('--cup-display-scale', variant.scale);
           incoming.style.setProperty('--cup-display-width-scale', variant.widthScale || '1');
