@@ -68,6 +68,7 @@
 .showroom-stage-controls button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid #ffffff6b; color: #fff; background: #ffffff14; font: inherit; font-size: 24px; cursor: pointer; backdrop-filter: blur(8px); transition: background 180ms ease, transform 180ms ease; }
 .showroom-stage-controls button:hover { background: #f53732; transform: translateY(-2px); }
 .showroom-details {
+  scale: .9;
   position: relative;
   z-index: 6;
   min-width: 0;
@@ -80,7 +81,6 @@
   -webkit-backdrop-filter: blur(26px) saturate(1.35);
   backdrop-filter: blur(26px) saturate(1.35);
 }
-.showroom-details:has(> .showroom-panel:not([hidden]) [data-bowl-size]) { scale: .9; }
 .showroom-panel { animation: showroom-enter 440ms ease both; }
 .showroom-panel[hidden] { display: none; }
 .showroom-kicker { font-size: 10px; letter-spacing: .16em; color: var(--niu-red); font-weight: 800; margin: 0 0 10px; }
