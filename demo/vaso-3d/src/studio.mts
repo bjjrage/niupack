@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Artwork } from './artwork.mts';
 import { CUP, DEFAULT_SURFACE, createSurfaceLayout, textureUV, type CupShape, type DesignState, type LayoutMode } from './layout.mts';
 import { composePrint } from './print.mts';
 import { createCupParts } from './cup-geometry.mts';
 import { studioView } from './view.mts';
+import { createCupRenderer, addCupLighting, createCupMaterials } from './cup-rendering.mts';
 
 export type Paper = 'white' | 'kraft';
 export interface Studio {
@@ -18,24 +18,6 @@ export interface Studio {
   exportModel(name?: string): Promise<Blob>;
   exportVideo(onProgress?: (percent: number) => void): Promise<Blob>;
   dispose(): void;
-}
-
-function noiseTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256; canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  const image = ctx.createImageData(256, 256);
-  let seed = 712;
-  for (let i = 0; i < image.data.length; i += 4) {
-    seed = (1664525 * seed + 1013904223) >>> 0;
-    const value = 110 + (seed % 40);
-    image.data[i] = value; image.data[i + 1] = value; image.data[i + 2] = value; image.data[i + 3] = 255;
-  }
-  ctx.putImageData(image, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(9, 5);
-  return texture;
 }
 
 function contactShadow(): THREE.Mesh {
@@ -57,12 +39,7 @@ function contactShadow(): THREE.Mesh {
 }
 
 export function createStudio(canvas: HTMLCanvasElement, onContext: (lost: boolean) => void): Studio {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'default', preserveDrawingBuffer: false });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const renderer = createCupRenderer(canvas);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#eeede8');
   scene.fog = new THREE.Fog('#eeede8', 6, 15);
@@ -83,29 +60,7 @@ export function createStudio(canvas: HTMLCanvasElement, onContext: (lost: boolea
   controls.minPolarAngle = 0.55;
   controls.maxPolarAngle = Math.PI / 2 + 0.09;
 
-  function makeEnvironment() {
-    const environment = new RoomEnvironment();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const result = pmrem.fromScene(environment, 0.04);
-    environment.dispose(); pmrem.dispose();
-    return result;
-  }
-  let envMap = makeEnvironment();
-  scene.environment = envMap.texture;
-  scene.environmentIntensity = 0.32;
-  scene.add(new THREE.HemisphereLight('#ffffff', '#9d9483', 1.45));
-  const key = new THREE.DirectionalLight('#fff8ed', 2.5);
-  key.position.set(-2.8, 4.5, 3.2);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = -2.3; key.shadow.camera.right = 2.3;
-  key.shadow.camera.top = 2.3; key.shadow.camera.bottom = -2.3;
-  key.shadow.camera.near = 0.5; key.shadow.camera.far = 12;
-  key.shadow.normalBias = 0.018; key.shadow.bias = -0.0002;
-  key.shadow.radius = 6;
-  scene.add(key);
-  const fill = new THREE.DirectionalLight('#f4f7ff', 0.65);
-  fill.position.set(3, 2, -1.4); scene.add(fill);
+  const lighting = addCupLighting(scene, renderer);
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: '#e5e2da', roughness: 1 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
@@ -126,12 +81,8 @@ export function createStudio(canvas: HTMLCanvasElement, onContext: (lost: boolea
     return texture;
   }
   let printTexture = makePrintTexture();
-  const grain = noiseTexture();
-  const exteriorMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', map: printTexture, bumpMap: grain, bumpScale: 0.0012, roughness: 0.87, metalness: 0 });
-  const insideMaterial = new THREE.MeshStandardMaterial({ color: '#eee9dd', roughness: 0.78, side: THREE.BackSide, bumpMap: grain, bumpScale: 0.0006 });
-  const paperMaterial = new THREE.MeshStandardMaterial({ color: '#f5f1e7', roughness: 0.84, bumpMap: grain, bumpScale: 0.0009 });
-  const bottomMaterial = new THREE.MeshStandardMaterial({ color: '#ded8c9', roughness: 0.88 });
-  const cupMaterials = { exterior: exteriorMaterial, inside: insideMaterial, paper: paperMaterial, bottom: bottomMaterial };
+  const { cupMaterials, grain } = createCupMaterials(printTexture);
+  const { exterior: exteriorMaterial, paper: paperMaterial, bottom: bottomMaterial } = cupMaterials;
   let parts = createCupParts(CUP, cupMaterials);
   scene.add(parts.group);
   let bodyGeometry = parts.exterior.geometry;
@@ -205,7 +156,7 @@ export function createStudio(canvas: HTMLCanvasElement, onContext: (lost: boolea
   const restored = () => {
     contextLost = false;
     // Render targets have no CPU pixel source and must be regenerated after loss.
-    envMap.dispose(); envMap = makeEnvironment(); scene.environment = envMap.texture;
+    lighting.refreshEnvironment();
     printTexture.needsUpdate = true; grain.needsUpdate = true;
     onContext(false); resize(); invalidate();
   };
@@ -373,7 +324,7 @@ export function createStudio(canvas: HTMLCanvasElement, onContext: (lost: boolea
           }
         }
       });
-      printTexture.dispose(); grain.dispose(); envMap.dispose(); key.shadow.dispose(); renderer.dispose();
+      printTexture.dispose(); grain.dispose(); lighting.dispose(); renderer.dispose();
       textureCanvas.width = 0; textureCanvas.height = 0;
     },
   };

@@ -1,71 +1,141 @@
 import * as THREE from 'three';
 import { CATALOG, previewModel } from './catalog.mts';
 import { createCupParts } from './cup-geometry.mts';
+import { addCupLighting, createCupMaterials, createCupRenderer } from './cup-rendering.mts';
 
 const lang = document.documentElement.lang;
 const words = lang.startsWith('pt') ? ['Ficha técnica', 'Altura', 'Boca', 'Base', 'Girar'] :
   lang === 'en' ? ['Specifications', 'Height', 'Rim', 'Base', 'Rotate'] :
   ['Ficha técnica', 'Altura', 'Boca', 'Base', 'Girar'];
 const styles = {
-  '9 oz': { brand: 'Nescafé Dolce Gusto', wrap: 'dolce', id: 'cup-9oz-double' },
-  '12 oz': { brand: 'Shell Café', wrap: 'shell', id: 'cup-12oz-double' },
+  '9 oz': { brand: 'Nescafé Dolce Gusto', wrap: 'dolce', id: 'cup-9oz-double', trim: '#f5f1e7' },
+  '12 oz': { brand: 'Shell Café', wrap: 'shell', id: 'cup-12oz-double', trim: '#0f5049' },
 } as const;
 
-function buildViewer(host: HTMLElement) {
-  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+type CupStyle = typeof styles[keyof typeof styles];
+
+function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
+  const canvas = document.createElement('canvas');
+  const renderer = createCupRenderer(canvas, true);
   const scene = new THREE.Scene();
+  const lighting = addCupLighting(scene, renderer);
+  const { cupMaterials, grain } = createCupMaterials(null);
+  const sleeveTrim = cupMaterials.paper.clone();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 12);
-  const light = new THREE.DirectionalLight(0xfff5e7, 1.8);
-  light.position.set(-2, 4, 4);
-  scene.add(light, new THREE.HemisphereLight(0xffffff, 0xc5b7ab, 1.8));
-  const paper = new THREE.MeshStandardMaterial({ color: 0xfff8e9, roughness: .92, side: THREE.DoubleSide });
-  const exterior = new THREE.MeshStandardMaterial({ roughness: .94 });
-  const textures = new Map<string, THREE.Texture>();
+  camera.position.set(0, .83, 4);
+  camera.lookAt(0,0,0);
+
+  // Rotate the cup around its center in camera space, with no polar limits.
+  // A quaternion keeps the axes responsive even after a full flip.
+  const pivot = new THREE.Group();
+  scene.add(pivot);
+  const screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  const screenRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const rotation = new THREE.Quaternion();
+  const textures = new Map<string, Promise<THREE.Texture>>();
   let cup: ReturnType<typeof createCupParts> | undefined;
-  const render = () => renderer.render(scene, camera);
+  let currentRequest = 0;
+  let contextLost = false;
+  const render = () => { if (!contextLost && host.clientHeight && host.clientWidth) renderer.render(scene, camera); };
+
   function resize() {
     if (!host.clientHeight || !host.clientWidth) return;
     const aspect = host.clientWidth / host.clientHeight;
     const half = Math.max(.84, .62 / aspect);
-    camera.left = -half * aspect; camera.right = half * aspect;
-    camera.top = half; camera.bottom = -half;
+    camera.left = -half * aspect;
+    camera.right = half * aspect;
+    camera.top = half;
+    camera.bottom = -half;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.setSize(host.clientWidth, host.clientHeight, false);
     render();
   }
-  new ResizeObserver(resize).observe(host);
-  host.append(renderer.domElement);
-  function rotate(angle: number) { if (cup) { cup.group.rotation.y += angle; render(); } }
-  let drag: { id: number; x: number } | undefined;
-  host.onpointerdown = event => {
+
+  function rotate(horizontal: number, vertical: number) {
+    pivot.quaternion.premultiply(rotation.setFromAxisAngle(screenUp, horizontal));
+    pivot.quaternion.premultiply(rotation.setFromAxisAngle(screenRight, vertical)).normalize();
+    render();
+  }
+
+  let drag: { id: number; x: number; y: number } | undefined;
+  host.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
-    event.stopPropagation(); host.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, x: event.clientX };
-  };
-  host.onpointermove = event => {
+    event.stopPropagation();
+    host.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  });
+  host.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
-    rotate((event.clientX - drag.x) * .012); drag.x = event.clientX;
-  };
-  host.onlostpointercapture = () => { drag = undefined; };
-  host.onkeydown = event => {
-    if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
-    event.preventDefault(); event.stopPropagation(); rotate(event.key === 'ArrowLeft' ? -.22 : .22);
-  };
-  return function display(style: typeof styles[keyof typeof styles]) {
+    const radiansPerPixel = 2 * Math.PI / Math.max(host.clientHeight, 220);
+    rotate((event.clientX - drag.x) * radiansPerPixel, (event.clientY - drag.y) * radiansPerPixel);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+  });
+  host.addEventListener('lostpointercapture', () => { drag = undefined; });
+  host.addEventListener('keydown', event => {
+    switch (event.key) {
+      case 'ArrowLeft': rotate(-.23, 0); break;
+      case 'ArrowRight': rotate(.23, 0); break;
+      case 'ArrowUp': rotate(0, -.23); break;
+      case 'ArrowDown': rotate(0, .23); break;
+      case 'Home': pivot.quaternion.identity(); render(); break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  host.addEventListener('dblclick', () => { pivot.quaternion.identity(); render(); });
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    contextLost = true;
+    onReady(false);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    lighting.refreshEnvironment();
+    grain.needsUpdate = true;
+    if (cupMaterials.exterior.map) cupMaterials.exterior.map.needsUpdate = true;
+    onReady(Boolean(cup));
+    resize();
+  });
+  new ResizeObserver(resize).observe(host);
+  host.append(canvas);
+
+  function loadTexture(wrap: string) {
+    let pending = textures.get(wrap);
+    if (!pending) {
+      pending = new THREE.TextureLoader().loadAsync('showroom/' + wrap + '-sleeve.webp').then(texture => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        return texture;
+      }).catch(error => { textures.delete(wrap); throw error; });
+      textures.set(wrap, pending);
+    }
+    return pending;
+  }
+
+  return async function display(style: CupStyle | undefined) {
+    const request = ++currentRequest;
+    if (!style) return;
     const model = CATALOG.find(item => item.id === style.id)!;
     const shape = previewModel(model)!.shape;
-    if (cup) { scene.remove(cup.group); cup.disposeGeometry(); }
-    if (!textures.has(style.wrap)) textures.set(style.wrap, new THREE.TextureLoader().load('showroom/' + style.wrap + '-sleeve.webp', render));
-    exterior.map = textures.get(style.wrap)!;
-    exterior.map.colorSpace = THREE.SRGBColorSpace;
-    exterior.needsUpdate = true;
-    cup = createCupParts(shape, { exterior, paper, inside: paper, bottom: paper });
-    cup.group.scale.setScalar(.90);
+    const texture = await loadTexture(style.wrap);
+    if (request !== currentRequest) return;
+    if (cup) {
+      pivot.remove(cup.group);
+      cup.disposeGeometry();
+    }
+    cupMaterials.exterior.map = texture;
+    cupMaterials.exterior.needsUpdate = true;
+    sleeveTrim.color.set(style.trim);
+
+    cup = createCupParts(shape, { ...cupMaterials, sleeveTrim });
+    cup.group.scale.setScalar(.9);
     cup.group.position.y = -model.heightMm / 200 * .9;
-    scene.add(cup.group);
-    camera.position.set(0, .83, 4);
-    camera.lookAt(0,0,0);
+    pivot.quaternion.identity();
+    pivot.add(cup.group);
+    onReady(!contextLost);
     resize();
   };
 }
@@ -87,6 +157,11 @@ function install(panel: HTMLElement) {
   host.setAttribute('role', 'group'); art.append(host);
   let display: ReturnType<typeof buildViewer> | undefined;
   let current = '';
+  function showTurntable(ready: boolean) {
+    const visible = ready && !panel.hidden && Boolean(current);
+    host.hidden = !visible;
+    art.classList.toggle('has-turntable', visible);
+  }
   function update() {
     const selected = size.dataset.value as keyof typeof styles;
     const style = wall.dataset.value === 'doble' && styles[selected];
@@ -97,9 +172,12 @@ function install(panel: HTMLElement) {
       if (fields.parentElement === drawer) drawer.before(fields);
     } else if (fields.parentElement !== drawer) specs.before(fields);
     panel.classList.toggle('double-specs', Boolean(style));
-    host.hidden = !visible;
-    art.classList.toggle('has-turntable', visible);
-    if (!visible || !style) { current = ''; return; }
+    if (!visible || !style) {
+      current = '';
+      showTurntable(false);
+      void display?.(undefined);
+      return;
+    }
     if (current === style.id) return;
     current = style.id;
     summary.textContent = words[0] + ' · ' + selected;
@@ -113,10 +191,10 @@ function install(panel: HTMLElement) {
     }
     panel.dataset.brand = style.brand;
     try {
-      display ??= buildViewer(host);
-      display(style);
+      display ??= buildViewer(host, showTurntable);
+      void display(style).catch(() => { if (current === style.id) showTurntable(false); });
     } catch {
-      host.hidden = true; art.classList.remove('has-turntable');
+      showTurntable(false);
     }
   }
   panel.addEventListener('custom-select-change', () => queueMicrotask(update));

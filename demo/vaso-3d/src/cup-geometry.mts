@@ -3,6 +3,7 @@ import type { CupShape, CupDetails } from './layout.mts';
 
 export interface CupMaterials {
   exterior: THREE.Material; inside: THREE.Material; paper: THREE.Material; bottom: THREE.Material;
+  sleeveTrim?: THREE.Material;
 }
 function legacyDetails(shape: CupShape): CupDetails {
   const slope = (shape.top - shape.bottom) / shape.height;
@@ -52,10 +53,11 @@ export function createCupParts(shape: CupShape, materials: CupMaterials) {
   add(lathe([[shape.top, d.bodyTop], [joinR, joinY]]), materials.paper, 'rim-neck');
   add(lathe([[d.innerTop, d.bodyTop], [d.rimInner, centerY]]), materials.inside, 'inner-rim-neck');
   if (d.sleeve) {
+    const trim = materials.sleeveTrim ?? materials.paper;
     const lowerTop = d.foot + d.surfaceBottom * d.innerSlope;
-    add(new THREE.CylinderGeometry(lowerTop, d.foot, d.surfaceBottom, 160, 1, true), materials.paper, 'exposed-inner-cup', d.surfaceBottom / 2);
+    add(new THREE.CylinderGeometry(lowerTop, d.foot, d.surfaceBottom, 160, 1, true), trim, 'exposed-inner-cup', d.surfaceBottom / 2);
     const rollRadius = d.sleeveBottomRoll / 2;
-    add(rolledEdge(shape.bottom - rollRadius, d.surfaceBottom + rollRadius, rollRadius, rollRadius), materials.paper, 'sleeve-bottom-roll');
+    add(rolledEdge(shape.bottom - rollRadius, d.surfaceBottom + rollRadius, rollRadius, rollRadius), trim, 'sleeve-bottom-roll');
   }
   // The recessed floor is positioned at its drawing elevation, not at the
   // foot plane. Its radius agrees with the separate bottom-forming dimension.
