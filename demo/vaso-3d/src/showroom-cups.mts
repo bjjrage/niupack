@@ -64,6 +64,7 @@ function shadeCup(parts: ReturnType<typeof createCupParts>) {
 function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
   const canvas = document.createElement('canvas');
   const renderer = createCupRenderer(canvas, true);
+  renderer.toneMappingExposure = .91;
   const scene = new THREE.Scene();
   const lighting = addCupLighting(scene, renderer, true);
   const { cupMaterials, grain } = createCupMaterials(null);
@@ -78,7 +79,7 @@ function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
   cupMaterials.inside.color.set('#f3eee1');
   cupMaterials.bottom.color.set('#f3f0e7');
   const camera = new THREE.PerspectiveCamera(30, 1, .04, 15);
-  const viewDirection = new THREE.Vector3(0, .2, 1).normalize();
+  const viewDirection = new THREE.Vector3(0, .33, 1).normalize();
   const shadow = groundShadow();
   scene.add(shadow);
 
