@@ -1050,5 +1050,7 @@ window.setupProductShowroom = function (carousel) {
       options[(current + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length]?.focus();
     }
   });
-  show(0);
+  const openBowls = new URLSearchParams(location.search).get('categoria') === 'potes-y-bowls';
+  const initialIndex = openBowls ? panels.findIndex(panel => panel.querySelector('[data-bowl-size]')) : 0;
+  show(Math.max(0, initialIndex));
 };

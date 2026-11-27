@@ -80,6 +80,7 @@
   -webkit-backdrop-filter: blur(26px) saturate(1.35);
   backdrop-filter: blur(26px) saturate(1.35);
 }
+.showroom-details:has(> .showroom-panel:not([hidden]) [data-bowl-size]) { scale: .9; }
 .showroom-panel { animation: showroom-enter 440ms ease both; }
 .showroom-panel[hidden] { display: none; }
 .showroom-kicker { font-size: 10px; letter-spacing: .16em; color: var(--niu-red); font-weight: 800; margin: 0 0 10px; }
