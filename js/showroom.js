@@ -340,6 +340,7 @@ window.setupProductShowroom = function (carousel) {
 
       function updateCupVisual() {
         const type = typeSelect.dataset.value === 'doble' ? 'doble' : 'simple';
+        figure.dataset.cover = type;
         const selectedSize = sizeSelect.dataset.value;
         const size = selectedSize?.endsWith('oz') ? selectedSize : 'all';
         figure.toggleAttribute('data-individual-size', size !== 'all');
@@ -507,6 +508,7 @@ window.setupProductShowroom = function (carousel) {
       image.style.setProperty('--cup-display-scale', '1');
       queueMicrotask(updateLidVisual);
     } else if (isTrayCard) {
+      figure.dataset.cover = 'trays';
       const sizeSelect = panel.querySelector('[data-tray-size]');
       const nextImage = document.createElement('img');
       nextImage.className = 'showroom-cup-image';
@@ -590,6 +592,7 @@ window.setupProductShowroom = function (carousel) {
       image.style.setProperty('--cup-display-scale', '1');
       queueMicrotask(updateTrayVisual);
     } else if (isBowlCard) {
+      figure.dataset.cover = 'bowls';
       const sizeSelect = panel.querySelector('[data-bowl-size]');
       const nextImage = document.createElement('img');
       nextImage.className = 'showroom-cup-image';
