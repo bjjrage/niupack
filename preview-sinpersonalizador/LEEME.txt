@@ -1,0 +1,83 @@
+NIUPACK — SITIO INSTITUCIONAL + PERSONALIZADOR 3D
+18/11/2026 — Español
+
+INSTALACIÓN
+1. Extraer este ZIP y subir el contenido de niupack a la carpeta del sitio.
+2. Abrir index.php en un hosting con PHP o en localhost con XAMPP/Laragon.
+3. No abrir index.php con doble clic: requiere servidor PHP.
+4. Usar HTTPS al publicar para las funciones avanzadas de exportación del navegador.
+No necesita Node.js, npm, Composer ni base de datos.
+
+INTEGRACIÓN
+Se utilizó index(3).php, la versión adjunta con SGS y FSSC agrupados.
+El personalizador está después de Productos y antes de Soluciones por industria.
+El menú tiene un acceso Personalizá. Los productos Vasos y Bowls abren el módulo
+y seleccionan su modelo cuando el motor está listo.
+
+El módulo vive en personalizador/index.html y se incorpora mediante un iframe local,
+del mismo origen, con ajuste automático de altura. Esto aísla su CSS y sus controles
+respecto de Bootstrap y del sitio institucional. No depende del sitio de GitHub.
+La página pública principal conserva header.php, index.php y footer.php.
+No se incluyen páginas en otros idiomas.
+
+FUNCIONES DEL PERSONALIZADOR ORIGINAL
+Tipo y tamaño de envase, papel blanco/kraft, diseño frontal/360°, carga de imagen
+/JPG/PNG/SVG/PDF, giro 3D, controles del arte, vista frontal/reverso, restablecer,
+exportaciones PNG/3D/video y solicitud por WhatsApp.
+El motor y sus módulos de exportación se conservaron sin modificaciones.
+Las exportaciones dependen de WebGL y de las capacidades del navegador.
+Los archivos se procesan localmente: no se suben a un servidor.
+WhatsApp recibe texto de la solicitud; el diseño exportado debe adjuntarse manualmente.
+
+CONTACTO
+Los enlaces de WhatsApp utilizan el número existente: +595 971 350619.
+Correo y redes conservados de los PHP adjuntos.
+
+DISEÑO Y RECURSOS
+Los PHP adjuntos no incluían el CSS actual ni todas las fotografías.
+El sitio de Pi respondió 503 durante la recuperación. Por eso se usó el CSS base
+recuperado del proyecto y se agregaron los ajustes de productos, calidad, clientes,
+planta, animaciones e integración en assets/css/integracion.css.
+Se conservó el hero.jpg adjunto, bowls_envases.jpg y los tres sellos adjuntos.
+Los logos de clientes se recuperaron del sitio de referencia y se asociaron por marca.
+Las imágenes faltantes de vasos, tapas y termoformados se recuperaron de la referencia.
+Para Planta y Capacidades se usó regional-factory-v1.png de la referencia como imagen
+ilustrativa. Reemplazar por fotografías de la planta si se dispone de ellas.
+Bootstrap, iconos y tipografía están incluidos localmente.
+
+EDICIÓN
+header.php: metadatos y menú.
+index.php: secciones institucionales y contenedor del personalizador.
+footer.php: pie y carga de scripts.
+assets/css/style.css: diseño base.
+assets/css/integracion.css: ajustes institucionales y del módulo.
+assets/js/personalizador.js: ajuste de altura y selección desde Productos.
+personalizador/: aplicación 3D y recursos.
+
+VERIFICACIÓN REALIZADA
+- Referencias locales HTML/CSS: completas.
+- IDs únicos y enlaces internos válidos.
+- Ubicación del personalizador verificada.
+- Sintaxis JavaScript comprobada.
+- Integridad de los módulos originales del motor comprobada.
+- Comunicación del iframe probada: origen/emisor válidos, altura limitada,
+  selección diferida y cambio de modelo de vasos/bowls.
+- ZIP verificado antes de entrega.
+No se ejecutó PHP: el entorno no dispone del intérprete.
+No se completó la prueba visual/WebGL: el entorno bloqueó el inicio de Chromium.
+
+PRUEBA EN HOSTING
+Verificar menú móvil, abrir Personalizá, cargar JPG/PNG/PDF, cambiar formato,
+girar el envase, ajustar el arte, descargar PNG/3D/video y abrir WhatsApp.
+
+ACTUALIZACIÓN: CATÁLOGO INTERACTIVO
+Se agregó el catálogo oscuro original entre Productos y el motor, dentro del mismo
+módulo aislado. Conserva carrusel, imágenes, tamaños, tipo de vaso y selectores.
+Al pulsar Consultar este producto se aplica el modelo seleccionado al motor
+y se desplaza la página principal al editor, respetando el menú fijo.
+Vasos y potes se vinculan a los modelos disponibles. Otros formatos y tamaños
+sin modelo generan un aviso explícito. No se inventan geometrías inexistentes.
+Se probó la correspondencia de tamaños, pared simple/doble, potes, normalización
+de 8 a 9 oz, avisos de disponibilidad, navegación al editor y altura automática.
+El motor 3D y sus módulos de exportación siguen intactos. Prueba visual/WebGL
+en hosting pendiente por la limitación de Chromium ya indicada.

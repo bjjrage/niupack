@@ -882,6 +882,10 @@ h3 {
   display: block;
 }
 
+.panel-photo.panel-photo--panoramic {
+  height: auto;
+}
+
 @media (max-width: 900px) {
   .about-section .feature-panel {
     grid-template-columns: 1fr;
