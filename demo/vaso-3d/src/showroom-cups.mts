@@ -1,15 +1,16 @@
 import * as THREE from 'three';
-import { CATALOG, previewModel } from './catalog.mts';
-import { createCupParts } from './cup-geometry.mts';
-import { addCupLighting, createCupMaterials, createCupRenderer } from './cup-rendering.mts';
+import { CATALOG } from './catalog.mts';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { createCupMaterials, createCupRenderer } from './cup-rendering.mts';
 
 const lang = document.documentElement.lang;
 const words = lang.startsWith('pt') ? ['Ficha técnica', 'Altura', 'Boca', 'Base', 'Girar'] :
   lang === 'en' ? ['Specifications', 'Height', 'Rim', 'Base', 'Rotate'] :
   ['Ficha técnica', 'Altura', 'Boca', 'Base', 'Girar'];
 const styles = {
-  '9 oz': { brand: 'Nescafé Dolce Gusto', wrap: 'dolce', id: 'cup-9oz-double', edge: '#f4f0e7' },
-  '12 oz': { brand: 'Shell Café', wrap: 'shell', id: 'cup-12oz-double', edge: '#0f4647' },
+  '9 oz': { brand: 'Nescafé Dolce Gusto', wrap: 'dolce', id: 'cup-9oz-double' },
+  '12 oz': { brand: 'Shell Café', wrap: 'shell', id: 'cup-12oz-double' },
 } as const;
 
 type CupStyle = typeof styles[keyof typeof styles];
@@ -34,46 +35,25 @@ function groundShadow() {
   return shadow;
 }
 
-// Add local paper occlusion where the rolled sleeve meets the exposed foot,
-// and where little light reaches the interior, independently of rotation.
-function shadeCup(parts: ReturnType<typeof createCupParts>) {
-  parts.group.traverse(object => {
-    if (!(object instanceof THREE.Mesh)) return;
-    const points = object.geometry.getAttribute('position');
-    object.geometry.computeBoundingBox();
-    const range = object.geometry.boundingBox as THREE.Box3;
-    const height = Math.max(.001, range.max.y - range.min.y);
-    const colors = new Float32Array(points.count * 3);
-    for (let i = 0; i < points.count; i++) {
-      const y = (points.getY(i) - range.min.y) / height;
-      let shade = 1;
-      switch (object.name) {
-        case 'inner-wall': shade = .64 + .36 * Math.pow(y, .76); break;
-        case 'inner-floor': shade = .65; break;
-        case 'floor-underside': shade = .85; break;
-        case 'under-floor-wall': shade = .89 - .19 * y; break;
-        case 'exposed-inner-cup': shade = 1 - .21 * Math.pow(y, 4); break;
-        case 'printed-wall': shade = 1 - .07 * Math.exp(-y * 54); break;
-      }
-      colors.fill(shade, i * 3, i * 3 + 3);
-    }
-    object.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  });
-}
-
 function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
   const canvas = document.createElement('canvas');
   const renderer = createCupRenderer(canvas, true);
   renderer.toneMappingExposure = .91;
   const scene = new THREE.Scene();
-  const lighting = addCupLighting(scene, renderer, true);
+  const environment = new HDRLoader().loadAsync('showroom/paper-studio.hdr').then(texture => {
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = texture;
+  });
+  scene.environmentIntensity = 1.15;
+  const bounce = new THREE.HemisphereLight(0xfffaf0, 0xbdb6ac, .38);
+  scene.add(bounce);
   const { cupMaterials, grain } = createCupMaterials(null);
-  const sleeveEdge = cupMaterials.paper.clone();
+
   const printedPaper = new THREE.MeshPhysicalMaterial({
-    color: '#ffffff', roughness: .66, bumpMap: grain, bumpScale: .00055,
+    color: '#ffffff', roughness: .58, bumpMap: grain, bumpScale: .00055,
     ior: 1.46, specularIntensity: .43, sheen: .23, sheenColor: new THREE.Color('#b9af9b'), sheenRoughness: .82,
   });
-  const materials = { ...cupMaterials, exterior: printedPaper, sleeveEdge };
+  const materials = { ...cupMaterials, exterior: printedPaper };
   for (const material of Object.values(materials)) material.vertexColors = true;
   cupMaterials.paper.color.set('#f7f6f1');
   cupMaterials.inside.color.set('#f3eee1');
@@ -91,7 +71,27 @@ function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
   const horizontalAxis = new THREE.Vector3(1, 0, 0);
   const rotation = new THREE.Quaternion();
   const textures = new Map<string, Promise<THREE.Texture>>();
-  let cup: ReturnType<typeof createCupParts> | undefined;
+  const models = new Map<string, Promise<THREE.Group>>();
+  function loadModel(wrap: string) {
+    let pending = models.get(wrap);
+    if (!pending) {
+      pending = new GLTFLoader().loadAsync('showroom/' + wrap + '-cycles.glb').then(gltf => {
+        gltf.scene.traverse(object => {
+          if (!(object instanceof THREE.Mesh)) return;
+          const imported = object.material as THREE.MeshStandardMaterial;
+          object.material = imported.name === 'Print' ? printedPaper :
+            imported.name === 'Interior coating' ? cupMaterials.inside : cupMaterials.paper;
+          // Blender's winding already points into the cavity.
+          object.material.side = THREE.FrontSide;
+          imported.dispose();
+        });
+        return gltf.scene;
+      }).catch(error => { models.delete(wrap); throw error; });
+      models.set(wrap, pending);
+    }
+    return pending;
+  }
+  let cup: THREE.Group | undefined;
   let currentRequest = 0;
   let contextLost = false;
   const localUp = new THREE.Vector3();
@@ -158,7 +158,7 @@ function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
   });
   canvas.addEventListener('webglcontextrestored', () => {
     contextLost = false;
-    lighting.refreshEnvironment();
+    if (scene.environment) scene.environment.needsUpdate = true;
     grain.needsUpdate = true;
     if (printedPaper.map) printedPaper.map.needsUpdate = true;
     shadow.material.map!.needsUpdate = true;
@@ -172,6 +172,7 @@ function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
     let pending = textures.get(wrap);
     if (!pending) {
       pending = new THREE.TextureLoader().loadAsync('showroom/' + wrap + '-sleeve.webp').then(texture => {
+        texture.flipY = false;
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         return texture;
@@ -185,24 +186,17 @@ function buildViewer(host: HTMLElement, onReady: (ready: boolean) => void) {
     const request = ++currentRequest;
     if (!style) return;
     const model = CATALOG.find(item => item.id === style.id)!;
-    const shape = previewModel(model)!.shape;
-    const texture = await loadTexture(style.wrap);
+    const [mesh, texture] = await Promise.all([loadModel(style.wrap), loadTexture(style.wrap), environment]);
     if (request !== currentRequest) return;
-    if (cup) {
-      pivot.remove(cup.group);
-      cup.disposeGeometry();
-    }
+    if (cup) pivot.remove(cup);
     printedPaper.map = texture;
     printedPaper.needsUpdate = true;
-    sleeveEdge.color.set(style.edge);
-
-    cup = createCupParts(shape, materials);
-    shadeCup(cup);
-    cup.group.scale.setScalar(.9);
-    cup.group.position.y = -model.heightMm / 200 * .9;
-    shadow.position.y = cup.group.position.y - .048;
+    cup = mesh;
+    cup.scale.setScalar(.9);
+    cup.position.y = -model.heightMm / 200 * .9;
+    shadow.position.y = cup.position.y - .048;
     pivot.quaternion.identity();
-    pivot.add(cup.group);
+    pivot.add(cup);
     onReady(!contextLost);
     resize();
   };
