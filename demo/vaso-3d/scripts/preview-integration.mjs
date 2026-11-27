@@ -87,6 +87,7 @@ for (const [filename, locale] of [['index.html', 'es'], ['en.html', 'en'], ['pt.
   home = home
     .replace('</head>', (production ? '' : '<meta name="robots" content="noindex, nofollow">\n') + '<link rel="icon" href="favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="studio/assets/scoped-studio.css">\n<link rel="stylesheet" href="integration.css">\n</head>')
     .replace('</body>', (production ? '' : `<div class="integration-preview-tag">${t('Vista local de integración', locale)}</div>\n`) + '<script type="module" src="integration.js"></script>\n</body>');
+  home = home.replace('</body>', '<script type="module" src="studio/assets/showroom-cups.js"></script></body>');
   await writeFile(resolve(preview, filename), home, 'utf8');
 }
 for (const filename of ['entry.css', 'entry.js', 'selection.js', 'hero-video.js', 'i18n.js']) {

@@ -60,3 +60,38 @@
 
 /* Keep the label attached to the sticky viewer instead of the page section. */
 @media (max-width: 1080px) { #niu-studio .viewer-column { position: relative; } }
+
+.cup-turntable {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.cup-turntable:active { cursor: grabbing; }
+.cup-turntable canvas { display: block; width: 100%; height: 100%; }
+.cup-turntable:focus-visible, .cup-spec-sheet summary:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+.showroom-art.has-turntable > button { visibility: hidden !important; pointer-events: none; }
+.showroom:has(.has-turntable) .showroom-stage-controls span { visibility: hidden; }
+.showroom-panel.double-specs > p, .showroom-panel.double-specs > h3 { display: none; }
+.showroom-panel.double-specs::before {
+  content: attr(data-brand);
+  display: block;
+  margin-bottom: 14px;
+  font-weight: 700;
+  font-size: clamp(19px, 2vw, 25px);
+  line-height: 1.12;
+}
+.cup-spec-sheet {
+  color: white;
+  background: rgb(255 255 255 / 6%);
+  border: 1px solid rgb(255 255 255 / 23%);
+  border-radius: 10px;
+  padding-inline: 12px;
+}
+.cup-spec-sheet summary { padding-block: 14px; cursor: pointer; font-size: 13px; font-weight: 650; }
+.cup-spec-sheet dl {
+  display: grid; grid-template-columns: 1fr auto; gap: 6px 12px;
+  margin-block: 14px; font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.cup-spec-sheet dd { margin: 0; text-align: right; }
