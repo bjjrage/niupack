@@ -1,4 +1,4 @@
-// The original MP4 is preserved. Color enhancement is reversible in entry.css.
+// Hero video generated in scripts/hero-video (desktop + mobile MP4). It is already color graded, so entry.css applies no filter.
 import { t } from './i18n.js';
 export function initializeHeroVideo() {
   const video = document.getElementById('hero-video');
@@ -26,7 +26,8 @@ export function initializeHeroVideo() {
   });
   video.addEventListener('play', updateLabel);
   video.addEventListener('pause', updateLabel);
-  video.querySelector('source').addEventListener('error', () => { toggle.hidden = true; });
+  // The last <source> is the fallback: if it fails there is nothing left to play.
+  video.querySelector('source:last-of-type').addEventListener('error', () => { toggle.hidden = true; });
   video.addEventListener('error', () => { toggle.hidden = true; });
   document.addEventListener('visibilitychange', updatePlayback);
   reducedMotion.addEventListener('change', updatePlayback);
