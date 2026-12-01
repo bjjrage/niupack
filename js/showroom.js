@@ -132,14 +132,18 @@ window.setupProductShowroom = function (carousel) {
     const isBowlCard = Boolean(card.querySelector('[data-bowl-size]'));
     const figure = document.createElement('button');
     figure.type = 'button';
-    figure.className = 'showroom-product';
+    figure.className = 'showroom-product has-framed-cover';
     figure.setAttribute('aria-label', `${copy.explore} ${names[index]}`);
     image.draggable = false;
-    figure.append(image);
-    if (isCupCard || isLidCard || isTrayCard) {
-      figure.dataset.cupVisual = '';
-      image.classList.add('showroom-cup-image', 'is-current');
-    }
+    const imageContainer = document.createElement('span');
+    imageContainer.className = 'showroom-cover-frame';
+    const frameSurface = document.createElement('span');
+    frameSurface.className = 'showroom-frame-surface';
+    frameSurface.setAttribute('aria-hidden', 'true');
+    imageContainer.append(frameSurface, image);
+    figure.append(imageContainer);
+    figure.dataset.cupVisual = '';
+    image.classList.add('showroom-cup-image', 'is-current');
     figure.addEventListener('click', () => show(index));
     art.append(figure);
     images.push(figure);
@@ -157,7 +161,7 @@ window.setupProductShowroom = function (carousel) {
       nextImage.className = 'showroom-cup-image';
       nextImage.draggable = false;
       nextImage.alt = '';
-      figure.append(nextImage);
+      imageContainer.append(nextImage);
       const measures = document.createElement('span');
       measures.className = 'showroom-cup-measures';
       measures.setAttribute('aria-hidden', 'true');
@@ -342,6 +346,7 @@ window.setupProductShowroom = function (carousel) {
         const type = typeSelect.dataset.value === 'doble' ? 'doble' : 'simple';
         const selectedSize = sizeSelect.dataset.value;
         const size = selectedSize?.endsWith('oz') ? selectedSize : 'all';
+        figure.classList.toggle('has-framed-cover', size === 'all');
         const variant = cupImages[type][size];
         const selection = `${typeSelect.querySelector('.custom-select-trigger').textContent}, ${sizeSelect.querySelector('.custom-select-trigger').textContent}`;
         const dimensions = cupDimensions[size];
@@ -415,7 +420,7 @@ window.setupProductShowroom = function (carousel) {
       nextImage.className = 'showroom-cup-image';
       nextImage.draggable = false;
       nextImage.alt = '';
-      figure.append(nextImage);
+      imageContainer.append(nextImage);
       const measures = document.createElement('span');
       measures.className = 'showroom-cup-measures showroom-lid-measures';
       measures.setAttribute('aria-hidden', 'true');
@@ -464,6 +469,7 @@ window.setupProductShowroom = function (carousel) {
         const type = typeSelect.dataset.value || 'pico';
         const selectedSize = sizeSelect.dataset.value;
         const size = selectedSize?.endsWith('oz') ? selectedSize : 'all';
+        figure.classList.toggle('has-framed-cover', size === 'all');
         const variant = lidImages[type]?.[size] || lidImages[type]?.all || lidImages.pico.all;
         const selection = `${typeSelect.querySelector('.custom-select-trigger').textContent}, ${sizeSelect.querySelector('.custom-select-trigger').textContent}`;
         const dimensions = lidDimensions[size];
@@ -510,7 +516,7 @@ window.setupProductShowroom = function (carousel) {
       nextImage.className = 'showroom-cup-image';
       nextImage.draggable = false;
       nextImage.alt = '';
-      figure.append(nextImage);
+      imageContainer.append(nextImage);
       const measures = document.createElement('span');
       measures.className = 'showroom-cup-measures showroom-tray-measures';
       measures.setAttribute('aria-hidden', 'true');
@@ -548,6 +554,7 @@ window.setupProductShowroom = function (carousel) {
 
       function updateTrayVisual() {
         const size = traySizeKey();
+        figure.classList.toggle('has-framed-cover', size === 'all');
         const variant = trayImages[size] || trayImages.all;
         const selection = sizeSelect.querySelector('.custom-select-trigger').textContent;
         const dimensions = trayDimensions[size];
@@ -587,14 +594,13 @@ window.setupProductShowroom = function (carousel) {
       image.style.setProperty('--cup-display-scale', '1');
       queueMicrotask(updateTrayVisual);
     } else if (isBowlCard) {
+      figure.classList.add('showroom-bowls');
       const sizeSelect = panel.querySelector('[data-bowl-size]');
       const nextImage = document.createElement('img');
       nextImage.className = 'showroom-cup-image';
       nextImage.draggable = false;
       nextImage.alt = '';
-      figure.dataset.cupVisual = '';
-      image.classList.add('showroom-cup-image', 'is-current');
-      figure.append(nextImage);
+      imageContainer.append(nextImage);
       const measures = document.createElement('span');
       measures.className = 'showroom-cup-measures';
       measures.setAttribute('aria-hidden', 'true');
@@ -752,6 +758,7 @@ window.setupProductShowroom = function (carousel) {
       function updateBowlVisual() {
         const selectedSize = sizeSelect.dataset.value;
         const size = selectedSize === 'Todos' || selectedSize === 'All' ? 'all' : selectedSize;
+        figure.classList.toggle('has-framed-cover', size === 'all');
         const variant = bowlImages[size];
         const selection = sizeSelect.querySelector('.custom-select-trigger').textContent;
         const dimensions = bowlDimensions[size];
