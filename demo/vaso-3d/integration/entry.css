@@ -56,6 +56,9 @@
 @media (max-width: 780px) {
  .studio-side-title { position: static; writing-mode: horizontal-tb; transform: none;
  margin: 0 0 18px; padding: 16px 20px; border-radius: 12px; font-size: 22px; white-space: normal; }
+ #niu-studio .viewer-column { display: grid; grid-template-columns: minmax(0, 1fr); }
+ #niu-studio .viewer-column > :is(.intro, .stage) { grid-area: 2 / 1; }
+ #niu-studio .viewer-column > .intro { position: relative; align-self: start; }
 }
 
 /* Keep the label attached to the sticky viewer instead of the page section. */
