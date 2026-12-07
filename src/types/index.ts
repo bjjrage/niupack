@@ -257,6 +257,9 @@ export interface DiagnosticCluster {
 export interface SearchDiscoveryCheck {
   url: string;
   accessible: boolean;
+  html_verified: boolean;
+  fetch_error?: string;
+  unverified_checks: Array<keyof SearchDiscoveryCheck['technical_checks']>;
   http_status: number;
   robots_url: string;
   sitemap_url: string;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, XCircle, CircleHelp } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { SearchDiscoveryService } from '@/lib/discovery/search-discovery';
 import { SearchDiscoveryCheck } from '@/types';
@@ -101,14 +101,14 @@ function statusIcon(status: Status) {
   return <XCircle className="h-4 w-4 text-red-400" />;
 }
 
-function StatusCard({ title, status, detail }: { title: string; status: Status; detail: string }) {
+function StatusCard({ title, status, detail, unverified = false }: { title: string; status: Status; detail: string; unverified?: boolean }) {
   return (
     <div className="niu-kpi p-4 bg-[#141820] border border-slate-800 rounded flex items-start gap-3">
-      <div className="mt-0.5">{statusIcon(status)}</div>
+      <div className="mt-0.5">{unverified ? <CircleHelp className="h-4 w-4 text-slate-400" /> : statusIcon(status)}</div>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-white text-sm">{title}</span>
-          <Badge variant={statusVariant(status)} size="sm">{statusLabel(status)}</Badge>
+          <Badge variant={unverified ? 'warning' : statusVariant(status)} size="sm">{unverified ? 'Sin comprobar' : statusLabel(status)}</Badge>
         </div>
         <p className="text-slate-400 text-[11px] mt-1">{detail}</p>
       </div>
@@ -130,11 +130,8 @@ export default async function DiscoveryPage() {
             <span className="text-xs text-slate-400">OpenAI Search Discovery</span>
           </div>
           <h1 className="text-xl font-bold text-white tracking-tight mt-1">
-            Estado de Descubrimiento e Indexación para OpenAI
+            Discovery
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Auditoría técnica de accesibilidad, crawler AI y SEO de la web pública de NIUPACK.
-          </p>
           <p className="text-[11px] text-slate-500 mt-2">
             Sitio auditado: <span className="font-mono text-brand-300">{check.url}</span>
           </p>
@@ -147,60 +144,48 @@ export default async function DiscoveryPage() {
         </form>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <StatusCard
-          title="Live accessibility"
+          title="Accesibilidad"
           status={check.live_accessibility_status}
-          detail={`HTTP ${check.http_status || 'sin respuesta'} · target live, no dominio futuro`}
+          detail={check.fetch_error || `HTTP ${check.http_status}`}
         />
         <StatusCard
-          title="AI crawler access"
+          title="Acceso OAI-SearchBot"
           status={check.ai_crawler_status}
-          detail={check.oai_searchbot_allowed ? 'OAI-SearchBot no está bloqueado por robots.txt.' : 'OAI-SearchBot está bloqueado.'}
+          unverified={check.unverified_checks.includes('oai_searchbot_allowed')}
+          detail={check.unverified_checks.includes('oai_searchbot_allowed') ? 'robots.txt sin verificar' : check.oai_searchbot_allowed ? 'Permitido por robots.txt' : 'Bloqueado por robots.txt'}
         />
         <StatusCard
-          title="SEO readiness"
+          title="SEO de la página"
           status={check.seo_readiness_status}
-          detail={`${check.title ? 'Title' : 'Sin title'} · ${check.meta_description ? 'description' : 'sin description'} · ${check.h1_count} H1`}
+          unverified={!check.html_verified}
+          detail={check.html_verified ? `${check.title ? 'Título' : 'Sin título'} · ${check.meta_description ? 'Descripción' : 'Sin descripción'} · ${check.h1_count} H1` : 'Reintentá el análisis cuando la página responda'}
         />
-        <div className="niu-kpi p-4 bg-[#141820] border border-slate-800 rounded flex items-start gap-3">
-          <div className="mt-0.5">
-            {check.future_domain_status === 'LIVE' ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <AlertTriangle className="h-4 w-4 text-amber-400" />}
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-white text-sm">Future domain readiness</span>
-              <Badge variant={check.future_domain_status === 'LIVE' ? 'success' : 'warning'} size="sm">
-                {check.future_domain_status === 'LIVE' ? 'LIVE' : check.future_domain_status}
-              </Badge>
-            </div>
-            <p className="text-slate-400 text-[11px] mt-1">
-              {check.future_canonical_domain || 'No configurado'} · no afecta el healthcheck live
-            </p>
-          </div>
-        </div>
       </div>
 
       <div className="bg-[#141820] border border-slate-800 rounded p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-semibold text-white tracking-tight">Auditoría técnica completa</h2>
           <span className="text-[11px] text-slate-500">
-            Última auditoría: {new Date(check.last_checked).toLocaleString('es')}
+            Última auditoría: {new Date(check.last_checked).toLocaleString('es-PY', { timeZone: 'America/Asuncion' })}
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 text-xs">
           {technicalLabels.map(([key, label]) => {
+            const unverified = check.unverified_checks.includes(key);
             const passed = check.technical_checks[key] &&
               (key !== 'canonical' || check.canonical_classification === 'LIVE_SITE');
             const correction = correctionByCheck[key];
             return (
               <div key={key} className="space-y-2 rounded border border-slate-800 bg-[#10141b] p-2.5">
                 <div className="flex items-center gap-2">
-                  {passed ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" /> : <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />}
-                  <span className={passed ? 'text-slate-200' : 'text-amber-300'}>{label}</span>
+                  {unverified ? <CircleHelp className="h-3.5 w-3.5 shrink-0 text-slate-400" /> : passed ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" /> : <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />}
+                  <span className={unverified ? 'text-slate-400' : passed ? 'text-slate-200' : 'text-amber-300'}>{label}</span>
+                  {unverified && <span className="ml-auto text-[10px] text-slate-400">Sin comprobar</span>}
                 </div>
-                {!passed && correction && <Correction text={key === 'canonical' || key === 'sitemap_urls' ? `${correction} ${originNote}` : correction} />}
+                {!unverified && !passed && correction && <Correction text={key === 'canonical' || key === 'sitemap_urls' ? `${correction} ${originNote}` : correction} />}
               </div>
             );
           })}
@@ -214,10 +199,10 @@ export default async function DiscoveryPage() {
             <span className="text-slate-300 font-semibold">sitemap URL:</span> <span className="font-mono">{check.sitemap_url || '—'}</span>
           </div>
           <div>
-            <span className="text-slate-300 font-semibold">Canonical:</span> <span className="font-mono">{check.canonical_url || '—'}</span> · {check.canonical_classification}
+            <span className="text-slate-300 font-semibold">Canonical:</span> <span className="font-mono">{check.html_verified ? check.canonical_url || 'Falta' : 'Sin comprobar'}</span>
           </div>
           <div>
-            <span className="text-slate-300 font-semibold">Contenido:</span> {check.image_count} imágenes ({check.images_missing_alt} sin alt), {check.internal_link_count} enlaces internos, {check.sitemap_url_count} URLs en sitemap
+            <span className="text-slate-300 font-semibold">Contenido:</span> {check.html_verified ? `${check.image_count} imágenes (${check.images_missing_alt} sin alt), ${check.internal_link_count} enlaces internos` : 'Sin comprobar'} · {check.unverified_checks.includes('sitemap_urls') ? 'Sitemap sin comprobar' : `${check.sitemap_url_count} URLs en sitemap`}
           </div>
         </div>
 
@@ -228,7 +213,7 @@ export default async function DiscoveryPage() {
               {check.warnings.map((warning, index) => (
                 <li key={`${index}-${warning}`} className="space-y-1">
                   <p>{warning}</p>
-                  <Correction text={correctionForWarning(warning)} />
+                  {!warning.includes('sin comprobar') && !warning.includes('No se pudo comprobar') && <Correction text={correctionForWarning(warning)} />}
                 </li>
               ))}
             </ul>

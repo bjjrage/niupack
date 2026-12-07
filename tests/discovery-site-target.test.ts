@@ -70,7 +70,7 @@ describe('public discovery target resolution', () => {
     expect(check.sitemap_url).toBe(config.sitemapUrl);
     expect(check.live_accessibility_status).toBe('GREEN');
     expect(check.ai_crawler_status).toBe('GREEN');
-    expect(check.future_domain_status).toBe('NOT_LIVE');
+    expect(check.future_domain_status).toBe('UNKNOWN');
     expect(check.canonical_classification).toBe('FUTURE_CANONICAL_DOMAIN');
     expect(check.overall_status).not.toBe('RED');
     expect(check.technical_checks.organization_schema).toBe(true);

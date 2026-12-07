@@ -30,6 +30,8 @@ function emptyCheck(message: string, url = 'No configurado'): SearchDiscoveryChe
   return {
     url,
     accessible: false,
+    html_verified: false,
+    unverified_checks: Object.keys(EMPTY_TECHNICAL_CHECKS) as SearchDiscoveryCheck['unverified_checks'],
     http_status: 0,
     robots_url: '',
     sitemap_url: '',
@@ -40,8 +42,8 @@ function emptyCheck(message: string, url = 'No configurado'): SearchDiscoveryChe
     canonical_classification: 'MISSING',
     future_canonical_domain: '',
     live_accessibility_status: 'RED',
-    ai_crawler_status: 'RED',
-    seo_readiness_status: 'RED',
+    ai_crawler_status: 'YELLOW',
+    seo_readiness_status: 'YELLOW',
     future_domain_status: 'UNKNOWN',
     technical_checks: { ...EMPTY_TECHNICAL_CHECKS },
     h1_count: 0,
@@ -142,8 +144,8 @@ function canonicalClassification(
 
   try {
     const canonical = new URL(canonicalUrl, liveUrl);
-    if (canonical.origin === new URL(futureUrl).origin) return 'FUTURE_CANONICAL_DOMAIN';
     if (canonical.origin === new URL(liveUrl).origin) return 'LIVE_SITE';
+    if (canonical.origin === new URL(futureUrl).origin) return 'FUTURE_CANONICAL_DOMAIN';
     return 'OTHER_DOMAIN';
   } catch {
     return 'OTHER_DOMAIN';
@@ -191,20 +193,21 @@ function parseSitemap(sitemapText: string, siteUrl: string): { count: number; va
   return { count: urls.length, valid };
 }
 
-async function fetchWithTimeout(url: string, userAgent: string): Promise<{ response: Response | null; body: string }> {
+async function fetchWithTimeout(url: string, userAgent: string): Promise<{ response: Response | null; body: string; error?: string }> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 4000);
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
 
   try {
     const response = await fetch(url, {
       method: 'GET',
+      cache: 'no-store',
       headers: { 'User-Agent': userAgent },
       signal: controller.signal,
     });
     const body = typeof response.text === 'function' ? await response.text() : '';
     return { response, body };
   } catch {
-    return { response: null, body: '' };
+    return { response: null, body: '', error: controller.signal.aborted ? 'Tiempo de espera agotado (10 s)' : 'Error de conexión desde el auditor' };
   } finally {
     clearTimeout(timeoutId);
   }
@@ -235,7 +238,7 @@ export class SearchDiscoveryService {
     const warnings: string[] = [];
     const pageResultPromise = fetchWithTimeout(
       config.publicSiteUrl,
-      `Mozilla/5.0 (compatible; NIU-Intelligence-OS/1.0; +${config.futureCanonicalDomain})`
+      'NIU-Intelligence-OS/1.0'
     );
     const robotsResultPromise = fetchWithTimeout(config.robotsUrl, 'NIU-Intelligence-OS/1.0');
     const sitemapResultPromise = fetchWithTimeout(config.sitemapUrl, 'NIU-Intelligence-OS/1.0');
@@ -246,13 +249,17 @@ export class SearchDiscoveryService {
     ]);
 
     const httpStatus = pageResult.response?.status || 0;
-    const accessible = Boolean(pageResult.response && httpStatus < 400);
+    const accessible = Boolean(pageResult.response && httpStatus >= 200 && httpStatus < 300);
+    const htmlVerified = accessible && /<(?:html|head|body)\b/i.test(pageResult.body);
+    const pageError = pageResult.error || (!accessible ? `HTTP ${httpStatus}` : !htmlVerified ? 'Respuesta sin un documento HTML verificable' : undefined);
+    const unverifiedChecks: SearchDiscoveryCheck['unverified_checks'] = [];
     const responseCodeOk = accessible;
     const robotsExists = Boolean(robotsResult.response && robotsResult.response.status < 400);
     const sitemapExists = Boolean(sitemapResult.response && sitemapResult.response.status < 400);
 
-    if (!accessible) {
-      warnings.push(`El sitio live no respondió con un código HTTP accesible (código: ${httpStatus || 'Timeout/Inaccesible'}).`);
+    if (!htmlVerified) {
+      warnings.push(`No se pudo comprobar la página: ${pageError}. Los controles SEO quedan sin comprobar.`);
+      unverifiedChecks.push('title', 'meta_description', 'h1', 'canonical', 'hreflang', 'organization_schema', 'website_schema', 'image_alt_coverage', 'internal_links', 'language_alternates', 'noindex_nofollow_absent', 'viewport', 'basic_seo_readiness');
     }
 
     const robotsAudit = robotsExists
@@ -261,17 +268,23 @@ export class SearchDiscoveryService {
     const oaiSearchbotAllowed = robotsAudit.allowed;
 
     if (!robotsExists) {
-      warnings.push('No se encontró robots.txt en la ruta pública del sitio live.');
+      warnings.push(robotsResult.response?.status === 404 ? 'No se encontró robots.txt (HTTP 404).' : 'No se pudo comprobar robots.txt.');
+      unverifiedChecks.push('oai_searchbot_allowed', 'robots_sitemap_declaration');
+      if (robotsResult.response?.status !== 404) unverifiedChecks.push('robots_txt');
     } else if (!robotsAudit.explicitCrawlerRule) {
       warnings.push('robots.txt no contiene una directiva explícita para OAI-SearchBot; por defecto no está bloqueado.');
     }
 
-    if (!sitemapExists) warnings.push('No se detectó sitemap.xml en la ruta pública del sitio live.');
+    if (!sitemapExists) {
+      warnings.push(sitemapResult.response?.status === 404 ? 'No se encontró sitemap.xml (HTTP 404).' : 'No se pudo comprobar sitemap.xml.');
+      unverifiedChecks.push('sitemap_urls');
+      if (sitemapResult.response?.status !== 404) unverifiedChecks.push('sitemap_xml');
+    }
     if (robotsExists && !robotsAudit.sitemapDeclared) {
       warnings.push('robots.txt no declara el sitemap.xml del sitio auditado.');
     }
 
-    const html = pageResult.body;
+    const html = htmlVerified ? pageResult.body : '';
     const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
     const metaDescription = getMetaContent(html, 'description');
     const h1Count = (html.match(/<h1\b[^>]*>/gi) || []).length;
@@ -279,7 +292,7 @@ export class SearchDiscoveryService {
     const hreflangUrls = getHreflangUrls(html);
     const jsonLdTypes = getJsonLdTypes(html);
     const imageTags = html.match(/<img\b[^>]*>/gi) || [];
-    const imagesMissingAlt = imageTags.filter((tag) => !getAttribute(tag, 'alt')).length;
+    const imagesMissingAlt = imageTags.filter((tag) => getAttribute(tag, 'alt') === undefined).length;
     const linkTags = html.match(/<a\b[^>]*>/gi) || [];
     const internalLinkCount = linkTags.filter((tag) => {
       const href = getAttribute(tag, 'href');
@@ -288,23 +301,25 @@ export class SearchDiscoveryService {
     const noindexOrNofollow = /<meta\b[^>]*(?:name=["'](?:robots|googlebot)["'][^>]*content=["'][^"']*(?:noindex|nofollow)|content=["'][^"']*(?:noindex|nofollow)[^"']*["'][^>]*name=["'](?:robots|googlebot)["'])/i.test(html);
     const viewport = Boolean(getMetaContent(html, 'viewport'));
     const sitemapAudit = sitemapExists ? parseSitemap(sitemapResult.body, config.publicSiteUrl) : { count: 0, valid: false };
-    const canonicalClass = canonicalClassification(canonicalUrl, config.publicSiteUrl, config.futureCanonicalDomain);
+    const canonicalClass = canonicalClassification(canonicalUrl, pageResult.response?.url || config.publicSiteUrl, config.futureCanonicalDomain);
 
-    if (!title) warnings.push('Falta la etiqueta <title>.');
-    if (!metaDescription) warnings.push('Falta la meta description.');
-    if (h1Count === 0) warnings.push('No se detectó un H1 principal.');
-    if (!canonicalUrl) warnings.push('No se detectó una URL canonical.');
-    if (canonicalClass === 'FUTURE_CANONICAL_DOMAIN') {
-      warnings.push('La canonical apunta al dominio futuro; se clasifica como FUTURE_CANONICAL_DOMAIN y no como falla de accesibilidad live.');
+    if (htmlVerified) {
+      if (!title) warnings.push('Falta la etiqueta <title>.');
+      if (!metaDescription) warnings.push('Falta la meta description.');
+      if (h1Count === 0) warnings.push('No se detectó un H1 principal.');
+      if (!canonicalUrl) warnings.push('No se detectó una URL canonical.');
+      if (canonicalClass === 'FUTURE_CANONICAL_DOMAIN') {
+        warnings.push(`La canonical apunta a ${canonicalUrl}, un dominio distinto de la página auditada.`);
+      }
+      if (hreflangUrls.length === 0) warnings.push('No se detectaron alternates hreflang/language.');
+      if (!jsonLdTypes.has('organization')) warnings.push('No se detectó JSON-LD Organization.');
+      if (!jsonLdTypes.has('website')) warnings.push('No se detectó JSON-LD WebSite.');
+      if (imageTags.length > 0 && imagesMissingAlt > 0) warnings.push(`${imagesMissingAlt} imagen(es) no tienen atributo alt.`);
+      if (internalLinkCount === 0) warnings.push('No se detectaron enlaces internos públicos.');
+      if (noindexOrNofollow) warnings.push('Se detectó noindex/nofollow accidental en la página auditada.');
+      if (!viewport) warnings.push('Falta meta viewport para compatibilidad mobile.');
     }
-    if (hreflangUrls.length === 0) warnings.push('No se detectaron alternates hreflang/language.');
-    if (!jsonLdTypes.has('organization')) warnings.push('No se detectó JSON-LD Organization.');
-    if (!jsonLdTypes.has('website')) warnings.push('No se detectó JSON-LD WebSite.');
-    if (imageTags.length > 0 && imagesMissingAlt > 0) warnings.push(`${imagesMissingAlt} imagen(es) no tienen atributo alt.`);
-    if (internalLinkCount === 0) warnings.push('No se detectaron enlaces internos públicos.');
-    if (!sitemapAudit.valid && sitemapExists) warnings.push('El sitemap contiene URLs fuera del sitio live auditado.');
-    if (noindexOrNofollow) warnings.push('Se detectó noindex/nofollow accidental en la página auditada.');
-    if (!viewport) warnings.push('Falta meta viewport para compatibilidad mobile.');
+    if (!sitemapAudit.valid && sitemapExists) warnings.push('El sitemap no contiene URLs válidas del sitio auditado; revisá el dominio y las rutas.');
 
     const technicalChecks: SearchDiscoveryCheck['technical_checks'] = {
       http_accessible: accessible,
@@ -330,19 +345,17 @@ export class SearchDiscoveryService {
     };
 
     const liveStatus: DiscoveryStatus = accessible ? 'GREEN' : 'RED';
-    const aiStatus: DiscoveryStatus = !accessible || !oaiSearchbotAllowed
+    const aiStatus: DiscoveryStatus = !robotsExists ? 'YELLOW' : !oaiSearchbotAllowed
       ? 'RED'
-      : !robotsExists || !sitemapExists
-        ? 'YELLOW'
-        : 'GREEN';
+      : 'GREEN';
     const seoCriticalFailure = !technicalChecks.basic_seo_readiness || !technicalChecks.noindex_nofollow_absent;
-    const seoStatus: DiscoveryStatus = seoCriticalFailure
+    const seoStatus: DiscoveryStatus = !htmlVerified ? 'YELLOW' : seoCriticalFailure
       ? 'RED'
       : canonicalClass === 'FUTURE_CANONICAL_DOMAIN' || warnings.length > 0
         ? 'YELLOW'
         : 'GREEN';
     const futureStatus: SearchDiscoveryCheck['future_domain_status'] =
-      new URL(config.publicSiteUrl).origin === new URL(config.futureCanonicalDomain).origin ? 'LIVE' : 'NOT_LIVE';
+      new URL(config.publicSiteUrl).origin === new URL(config.futureCanonicalDomain).origin && accessible ? 'LIVE' : 'UNKNOWN';
 
     const overallStatus = [liveStatus, aiStatus, seoStatus].reduce((worst, current) =>
       rank(current) > rank(worst) ? current : worst
@@ -351,6 +364,9 @@ export class SearchDiscoveryService {
     return {
       url: config.publicSiteUrl,
       accessible,
+      html_verified: htmlVerified,
+      fetch_error: pageError,
+      unverified_checks: unverifiedChecks,
       http_status: httpStatus,
       robots_url: config.robotsUrl,
       sitemap_url: config.sitemapUrl,
