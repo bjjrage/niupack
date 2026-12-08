@@ -1,0 +1,146 @@
+[
+  {
+    "mode": "Día",
+    "direct": false,
+    "typed": true,
+    "rpc": [
+      [
+        9
+      ],
+      "2026-12-05",
+      [
+        9
+      ],
+      "Revisión individual de Ana",
+      "2026-12-06"
+    ],
+    "jose_unchanged": true,
+    "persisted_after_reload": true
+  },
+  {
+    "mode": "Día",
+    "direct": true,
+    "typed": true,
+    "rpc": [
+      [
+        9
+      ],
+      "2026-12-05",
+      [
+        9
+      ],
+      "Revisión individual de Ana",
+      "2026-12-06"
+    ],
+    "jose_unchanged": true,
+    "persisted_after_reload": true
+  },
+  {
+    "mode": "Día",
+    "direct": false,
+    "typed": false,
+    "rpc": [
+      [
+        9
+      ],
+      "2026-12-05",
+      [
+        9
+      ],
+      "",
+      "2026-12-06"
+    ],
+    "jose_unchanged": true,
+    "persisted_after_reload": true
+  },
+  {
+    "mode": "Día",
+    "direct": true,
+    "typed": false,
+    "rpc": [
+      [
+        9
+      ],
+      "2026-12-05",
+      [
+        9
+      ],
+      "",
+      "2026-12-06"
+    ],
+    "jose_unchanged": true,
+    "persisted_after_reload": true
+  },
+  {
+    "mode": "Mes",
+    "direct": false,
+    "typed": true,
+    "rpc": [
+      [
+        9
+      ],
+      "2026-12-01",
+      [
+        9
+      ],
+      "Revisión individual de Ana",
+      "2027-01-01"
+    ],
+    "jose_unchanged": true,
+    "persisted_after_reload": true
+  },
+  {
+    "mode": "Mes",
+    "direct": true,
+    "typed": true,
+    "rpc": [
+      [
+        9
+      ],
+      "2026-12-01",
+      [
+        9
+      ],
+      "Revisión individual de Ana",
+      "2027-01-01"
+    ],
+    "jose_unchanged": true,
+    "persisted_after_reload": true
+  },
+  {
+    "mode": "Mes",
+    "direct": false,
+    "typed": false,
+    "rpc": [
+      [
+        9
+      ],
+      "2026-12-01",
+      [
+        9
+      ],
+      "",
+      "2027-01-01"
+    ],
+    "jose_unchanged": true,
+    "persisted_after_reload": true
+  },
+  {
+    "mode": "Mes",
+    "direct": true,
+    "typed": false,
+    "rpc": [
+      [
+        9
+      ],
+      "2026-12-01",
+      [
+        9
+      ],
+      "",
+      "2027-01-01"
+    ],
+    "jose_unchanged": true,
+    "persisted_after_reload": true
+  }
+]

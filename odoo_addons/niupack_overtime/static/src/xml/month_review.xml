@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="niupack_overtime.ClockTime"><span t-esc="label"/></t>
+    <t t-name="niupack_overtime.RecordFilters">
+        <div class="d-inline-flex align-items-center gap-2">
+            <span>Sección</span>
+            <Dropdown togglerClass="'btn btn-light btn-sm border'">
+                <t t-set-slot="toggler"><span t-esc="sectionLabel"/><i class="fa fa-angle-down ms-2"/></t>
+                <DropdownItem onSelected="() => env.selectSection(0)">Todas</DropdownItem>
+                <DropdownItem t-foreach="filter.sections" t-as="section" t-key="section.id"
+                              onSelected="() => env.selectSection(section.id)"><t t-esc="section.display_name"/></DropdownItem>
+            </Dropdown>
+            <span>Empleado</span>
+            <Dropdown togglerClass="'btn btn-light btn-sm border'">
+                <t t-set-slot="toggler"><span t-esc="employeeLabel"/><i class="fa fa-angle-down ms-2"/></t>
+                <DropdownItem onSelected="() => env.selectEmployee(0)">Todos</DropdownItem>
+                <DropdownItem t-foreach="filter.employees" t-as="employee" t-key="employee[0]"
+                              onSelected="() => env.selectEmployee(employee[0])"><t t-esc="employee[1]"/></DropdownItem>
+            </Dropdown>
+        </div>
+    </t>
+    <t t-name="niupack_overtime.Records">
+        <DailyList t-key="filter.mode + filter.day + filter.section + filter.employee" t-props="listProps"/>
+    </t>
+    <t t-name="niupack_overtime.DailyList" t-inherit="web.ListView" t-inherit-mode="primary">
+        <xpath expr="//t[@t-component='props.Renderer']" position="attributes">
+            <attribute name="t-if">env.overtimeFilter.mode === 'day'</attribute>
+        </xpath>
+        <xpath expr="//t[@t-component='props.Renderer']" position="after">
+            <div t-if="env.overtimeFilter.mode === 'month'" class="o_list_renderer o_renderer table-responsive">
+                <table class="o_list_table table table-sm table-hover position-relative mb-0" aria-label="Resumen mensual por funcionario">
+                    <thead><tr>
+                        <th>Sección</th><th>Funcionario</th><th class="text-end">Registradas</th><th class="text-end">Aprobadas</th>
+                        <th class="text-end">Pendientes</th><th class="text-end">Importe a pagar (prueba)</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr t-foreach="monthlyPeople" t-as="person" t-key="person.id" class="o_data_row">
+                            <td t-esc="person.section"/>
+                            <td t-esc="person.name"/>
+                            <td class="text-end" t-esc="person.recorded"/>
+                            <td class="text-end" t-esc="person.approved"/>
+                            <td class="text-end"><t t-esc="person.pending"/><span t-if="person.open_count" class="text-warning ms-2"><t t-esc="person.open_count"/> sin salida</span></td>
+                            <td class="text-end" t-esc="person.pay"/>
+                        </tr>
+                        <tr t-if="env.overtimeFilter.summary &amp;&amp; !env.overtimeFilter.summary.people.length">
+                            <td colspan="6" class="text-muted py-3">Sin horas extra en este período</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </xpath>
+        <xpath expr="//SearchBar" position="replace">
+            <div class="d-flex flex-wrap align-items-center gap-3 w-100">
+                <fieldset class="d-flex flex-wrap align-items-center gap-3" t-att-disabled="selectedIds.length > 0 || approvals.saving">
+                <div class="d-inline-flex flex-shrink-0 align-items-center gap-2" t-ref="dayFilter">
+                    <div t-if="env.overtimeFilter.hr" class="btn-group"><button t-att-class="env.overtimeFilter.mode === 'day' ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'" t-on-click="() => env.selectMode('day')">Día</button><button t-att-class="env.overtimeFilter.mode === 'month' ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'" t-on-click="() => env.selectMode('month')">Mes</button></div>
+                    <label for="overtime_day" class="visually-hidden" t-esc="env.overtimeFilter.mode === 'month' ? 'Mes' : 'Día'"/>
+                    <div t-att-style="env.overtimeFilter.mode === 'month' ? 'width: 9rem' : 'width: 6rem'"><DateTimeInput id="'overtime_day'" type="'date'" format="env.overtimeFilter.mode === 'month' ? 'MMMM yyyy' : 'dd/MM/yyyy'" minPrecision="env.overtimeFilter.mode === 'month' ? 'months' : 'days'" value="dayValue" onApply="env.selectOvertimeDay"/></div>
+                    <button type="button" class="btn btn-light btn-sm" aria-label="Abrir calendario" t-on-click="openCalendar">📅</button>
+                </div>
+                <RecordFilters/>
+                </fieldset>
+                <t t-call="niupack_overtime.ApprovalActions"/>
+            </div>
+        </xpath>
+        <xpath expr="//t[@t-component='props.Renderer']" position="before">
+            <div t-if="env.overtimeFilter.hr" class="d-flex flex-wrap align-items-center gap-4 px-3 py-2 border-bottom bg-view" aria-label="Totales del período" aria-live="polite">
+                <t t-if="env.overtimeFilter.summary">
+                    <span>Registradas <strong t-esc="env.overtimeFilter.summary.recorded"/></span>
+                    <span>Aprobadas <strong t-esc="env.overtimeFilter.summary.approved"/></span>
+                    <span>Importe a pagar (prueba) <strong t-esc="env.overtimeFilter.summary.pay"/></span>
+                    <span t-if="env.overtimeFilter.summary.partial" class="text-warning">Falta tarifa</span>
+                    <a class="ms-auto" t-att-href="'/niupack/overtime/payment.csv?start=' + env.overtimeFilter.start + '&amp;end=' + env.overtimeFilter.end + '&amp;employee=' + env.overtimeFilter.employee + '&amp;section=' + env.overtimeFilter.section">Exportar CSV</a>
+                </t>
+                <span t-else="">Actualizando totales…</span>
+            </div>
+        </xpath>
+    </t>
+    <t t-name="niupack_overtime.ApprovalActions">
+                <div t-if="env.overtimeFilter.hr &amp;&amp; env.overtimeFilter.mode === 'day'" class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" class="btn btn-primary btn-sm" t-att-disabled="!selectedIds.length || approvals.saving" t-on-click="saveApprovals">Guardar</button>
+                    <button t-if="selectedIds.length" type="button" class="btn btn-link btn-sm" t-att-disabled="approvals.saving" t-on-click="discardApprovals">Descartar (<t t-esc="selectedIds.length"/>)</button>
+                </div>
+    </t>
+    <t t-name="niupack_overtime.DailyApproval">
+        <span t-if="props.record.data.state === 'pending'" class="text-warning">Falta salida</span>
+        <span t-elif="props.record.data.state === 'closed' and !props.record.data.can_approve">Corrección pendiente</span>
+        <input t-else="" type="checkbox" class="form-check-input" t-att-aria-label="'Aprobar ' + props.record.data.employee_id[1]"
+            t-att-checked="!!props.record.data.approved_at || props.record.resId in approvals.selected" t-att-disabled="!!props.record.data.approved_at || !props.record.data.can_approve || approvals.saving"
+            t-on-click.stop="select"/>
+        <span t-if="props.record.resId in approvals.selected" class="small text-warning ms-2">Por aprobar</span>
+    </t>
+    <t t-name="niupack_overtime.ApprovalStatus">
+        <button t-if="env.overtimeFilter.hr &amp;&amp; props.record.data.state === 'approved'"
+                type="button" class="btn badge rounded-pill bg-success text-white border-0"
+                t-att-aria-label="'Revocar aprobación de ' + props.record.data.employee_id[1]"
+                title="Revocar aprobación" t-att-disabled="approvals.saving"
+                t-on-click.stop="() => env.revokeApproval(props.record)">Aprobada</button>
+        <span t-else="" t-att-class="'badge rounded-pill ' + (props.record.data.state === 'approved' ? 'text-bg-success' : props.record.data.state === 'pending' ? 'text-bg-warning' : 'text-bg-secondary')" t-esc="label"/>
+    </t>
+</templates>

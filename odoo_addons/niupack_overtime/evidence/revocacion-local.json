@@ -1,0 +1,20 @@
+[
+  {
+    "mode": "Día",
+    "direct": false,
+    "typed": true,
+    "rpc": [
+      [
+        1
+      ],
+      "2026-12-05",
+      [
+        1
+      ],
+      "Revisión individual de Ana",
+      "2026-12-06"
+    ],
+    "jose_unchanged": true,
+    "persisted_after_reload": true
+  }
+]

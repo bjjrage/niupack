@@ -1,0 +1,11 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+record_production,record production,model_niupack_overtime_record,group_production,1,0,0,0
+record_admin,record admin,model_niupack_overtime_record,group_administration,1,0,0,0
+section_production,section production,model_niupack_overtime_section,group_production,1,0,0,0
+section_admin,section admin,model_niupack_overtime_section,group_administration,1,0,0,0
+section_hr,section hr,model_niupack_overtime_section,group_hr,1,1,1,0
+correction_admin,correction admin,model_niupack_overtime_correction,group_administration,1,0,0,0
+month_admin,month admin,model_niupack_overtime_month,group_administration,1,0,0,0
+summary_admin,summary admin,model_niupack_overtime_summary,group_administration,1,0,0,0
+batch_production,batch production,model_niupack_overtime_batch,group_production,1,1,1,1
+decision_hr,decision hr,model_niupack_overtime_decision,group_hr,1,1,1,1

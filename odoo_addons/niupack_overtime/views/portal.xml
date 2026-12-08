@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="portal_link" inherit_id="portal.portal_my_home" name="Accesos a horas extra">
+        <xpath expr="//t[@t-set='my_details']" position="before">
+            <t t-set="employee_home" t-value="request.env.user.share and request.env['niupack.overtime.record']._has_employee(request.env.user)"/>
+        </xpath>
+        <xpath expr="//t[@t-set='my_details']" position="attributes">
+            <attribute name="t-value">not employee_home</attribute>
+        </xpath>
+        <xpath expr="//div[@id='portal_common_category']/t[t[@t-set='icon' and contains(@t-value, 'portal-connection.svg')]]" position="attributes">
+            <attribute name="t-if">not employee_home</attribute>
+        </xpath>
+        <xpath expr="//div[@id='portal_common_category']" position="inside">
+            <t t-if="request.env['niupack.overtime.record']._has_employee(request.env.user)">
+                <t t-call="portal.portal_docs_entry">
+                    <t t-set="title">Mis horas extra</t>
+                    <t t-set="url" t-value="'/my/overtime'"/>
+                    <t t-set="config_card" t-value="True"/>
+                </t>
+            </t>
+            <t t-if="request.env.user.has_group('niupack_overtime.group_tablet')">
+                <t t-call="portal.portal_docs_entry">
+                    <t t-set="title">Tablet de sección</t>
+                    <t t-set="url" t-value="'/niupack/overtime/tablet'"/>
+                    <t t-set="config_card" t-value="True"/>
+                </t>
+            </t>
+        </xpath>
+    </template>
+
+    <template id="breadcrumbs" inherit_id="portal.portal_breadcrumbs" name="Navegación de horas extra">
+        <xpath expr="//ol" position="inside">
+            <li t-if="page_name == 'overtime'" class="breadcrumb-item">
+                <a href="/my/overtime">Mis horas extra</a>
+            </li>
+            <li t-if="page_name == 'overtime_tablet'" class="breadcrumb-item">
+                <a href="/niupack/overtime/tablet">Tablet de sección</a>
+            </li>
+        </xpath>
+    </template>
+
+    <template id="notice" name="Aviso de horas extra">
+        <t t-call="portal.portal_layout">
+            <div class="alert alert-warning" role="alert" t-out="message"/>
+            <a href="/my" class="btn btn-secondary">Volver al portal</a>
+        </t>
+    </template>
+
+    <template id="history" name="Mis horas extra">
+        <t t-call="portal.portal_layout">
+            <section class="o_niupack_overtime" aria-label="Mis horas extra">
+            <div class="ot-heading">
+            <h1>Mis horas extra</h1>
+            <form method="get" action="/my/overtime" class="ot-filters" aria-label="Filtrar período">
+                <div class="d-flex align-items-end gap-2" data-overtime-period="">
+                    <div class="dropdown ot-field"><label for="ot_month">Mes</label><input type="hidden" name="month_number" t-att-value="month[5:]"/>
+                        <button id="ot_month" type="button" class="btn ot-select dropdown-toggle" data-bs-toggle="dropdown" data-bs-offset="0,0" aria-label="Elegir mes" aria-expanded="false">
+                            <span data-period-label="" t-out="months[int(month[5:]) - 1][1]"/>
+                        </button>
+                        <ul class="dropdown-menu" aria-labelledby="ot_month">
+                            <li t-foreach="months" t-as="item"><button type="button" class="dropdown-item"
+                                t-att-data-period-value="'%02d' % item[0]" t-att-aria-current="'true' if item[0] == int(month[5:]) else 'false'" t-out="item[1]"/></li>
+                        </ul>
+                    </div>
+                    <div class="dropdown ot-field ot-year"><label for="ot_year">Año</label><input type="hidden" name="year" t-att-value="month[:4]"/>
+                        <button id="ot_year" type="button" class="btn ot-select dropdown-toggle" data-bs-toggle="dropdown" data-bs-offset="0,0" aria-label="Elegir año" aria-expanded="false">
+                            <span data-period-label="" t-out="month[:4]"/>
+                        </button>
+                        <ul class="dropdown-menu" aria-labelledby="ot_year">
+                            <li t-foreach="years" t-as="year"><button type="button" class="dropdown-item"
+                                t-att-data-period-value="year" t-att-aria-current="'true' if year == int(month[:4]) else 'false'" t-out="year"/></li>
+                        </ul>
+                    </div>
+                </div>
+                <button class="btn btn-primary ot-filter-submit">Ver</button>
+            </form>
+            </div>
+            <div class="ot-metrics" aria-label="Totales del mes">
+                <div class="ot-metric"><div class="ot-metric-label">Horas registradas</div><strong class="ot-metric-value" t-out="summary['recorded']"/></div>
+                <div class="ot-metric"><div class="ot-metric-label">Horas aprobadas</div><strong class="ot-metric-value" t-out="summary['approved']"/></div>
+                <div class="ot-metric ot-pay"><div class="ot-metric-label">Importe aprobado <span class="ot-test">Prueba</span></div><strong class="ot-metric-value" t-out="summary['pay']"/>
+                    <span t-if="summary['partial']" class="text-warning" role="status">Parcial · Falta tarifa</span>
+                </div>
+            </div>
+            <h2>Marcaciones</h2>
+            <div t-if="not rows" class="ot-empty" role="status">Sin marcaciones este mes</div>
+            <div t-if="rows" class="ot-history">
+                <div class="ot-columns" aria-hidden="true"><span>Fecha</span><span>Entrada</span><span>Salida</span><span>Tiempo</span><span>Estado</span><span/></div>
+                <details t-foreach="rows" t-as="row" class="ot-record">
+                    <summary>
+                        <span class="ot-date" t-out="row.work_date.strftime('%d/%m/%Y')"/>
+                        <span class="ot-times">
+                            <span t-out="row.entry_label.split()[-1][:5]"/><span class="ot-time-divider" aria-hidden="true">–</span><span t-out="row.exit_label.split()[-1][:5]"/>
+                        </span>
+                        <span class="ot-duration" t-out="row.recorded_label if row.original_out else '—'"/>
+                        <span class="ot-status"><span t-att-class="'badge text-bg-warning' if row.state == 'pending' else 'badge text-bg-success' if row.state == 'approved' else 'badge text-bg-secondary'" t-field="row.state"/></span>
+                        <i class="fa fa-angle-right ot-chevron" aria-hidden="true"/>
+                    </summary>
+                    <div class="ot-detail">
+                    <dl>
+                        <dt>Sección</dt><dd t-out="row.section_id.display_name"/>
+                        <dt>Entrada</dt><dd t-out="row.entry_label"/>
+                        <dt>Salida</dt><dd t-out="row.exit_label"/>
+                        <dt>Registrado</dt><dd t-out="row.recorded_label"/>
+                        <t t-if="row.effective_out and (row.effective_in != row.original_in or row.effective_out != row.original_out)">
+                            <dt>Revisado</dt><dd t-out="row.reviewed_label"/>
+                        </t>
+                        <dt>Aprobado</dt><dd t-out="row.approved_label"/>
+                        <t t-if="row.correction_ids"><dt>Corrección</dt><dd><span t-field="row.correction_ids[0].state"/></dd></t>
+                    </dl>
+                    <a t-if="row.state != 'approved' and 'requested' not in row.correction_ids.mapped('state')"
+                       class="btn btn-outline-primary btn-sm" t-attf-href="/my/overtime/correction/#{row.id}">Solicitar corrección</a>
+                    </div>
+                </details>
+            </div>
+            <nav class="mt-3" t-if="pager['page_count'] > 1" aria-label="Páginas de marcaciones"><t t-call="portal.pager"/></nav>
+            </section>
+        </t>
+    </template>
+
+    <template id="correction_form" name="Solicitar corrección">
+        <t t-call="portal.portal_layout">
+            <h1 class="h3 mb-3">Solicitar corrección</h1>
+            <form method="post" class="col-12 col-md-6">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <div class="mb-3">
+                    <label class="form-label" for="entry">Entrada (Asunción)</label>
+                    <input class="form-control" id="entry" name="entry" type="datetime-local" required="required" step="1" t-att-value="current_entry"/>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="exit_time">Salida (Asunción)</label>
+                    <input class="form-control" id="exit_time" name="exit_time" type="datetime-local" required="required" step="1" t-att-value="current_exit"/>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="reason">Motivo</label>
+                    <textarea class="form-control" id="reason" name="reason" required="required" maxlength="1000" rows="3"/>
+                </div>
+                <button class="btn btn-primary" type="submit">Enviar solicitud</button>
+            </form>
+        </t>
+    </template>
+
+    <template id="confirm_mark" name="Confirmar marcación">
+        <t t-call="portal.portal_layout">
+            <div class="card mx-auto col-12 col-md-6">
+                <div class="card-body p-4">
+                    <h1 class="h4 mb-3" t-out="token.record_id.section_id.display_name"/>
+                    <div t-if="stamp" class="alert alert-success mb-0" role="status">
+                        <strong t-if="token.action == 'in'">Entrada registrada</strong>
+                        <strong t-else="">Salida registrada</strong>
+                        <span t-out="stamp"/>
+                    </div>
+                    <form t-else="" method="post" t-attf-action="/my/overtime/mark/#{raw}">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <button class="btn btn-primary btn-lg w-100" type="submit">
+                            <t t-if="token.action == 'in'">Confirmar entrada</t>
+                            <t t-else="">Confirmar salida</t>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="tablet" name="Tablet de horas extra">
+        <t t-call="portal.portal_layout">
+            <h1 class="h3 mb-3" t-out="section.display_name if section else 'Tablet de sección'"/>
+            <div t-if="section" t-attf-data-overtime-board="/niupack/overtime/tablet/#{section.id}">
+                <div data-overtime-roster="">
+                    <form t-foreach="entries" t-as="entry" method="post" action="/niupack/overtime/tablet/code"
+                          class="d-flex flex-wrap align-items-center gap-2 border-bottom py-2">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <input type="hidden" name="record_id" t-att-value="entry[0].id"/>
+                        <strong class="me-auto" t-out="entry[0].employee_id.name"/>
+                        <button t-foreach="[('in','Entrada'),('out','Salida')]" t-as="choice"
+                                type="submit" name="action" t-att-value="choice[0]"
+                                t-att-disabled="entry[1] != choice[0]"
+                                t-att-aria-label="entry[0].employee_id.name + ' ' + choice[1]"
+                                class="btn btn-outline-primary btn-lg" t-out="choice[1]"/>
+                    </form>
+                    <p t-if="not entries" class="alert alert-info">Sin autorizaciones disponibles</p>
+                </div>
+                <t t-if="token_id" t-call="niupack_overtime.tablet_code"/>
+            </div>
+            <div t-else="" class="d-flex flex-wrap gap-3">
+                <a t-foreach="sections" t-as="item" class="btn btn-outline-primary btn-lg"
+                   t-attf-href="/niupack/overtime/tablet/#{item.id}" t-out="item.display_name"/>
+                <div t-if="not sections" class="alert alert-warning">Tablet sin sección asignada</div>
+            </div>
+        </t>
+    </template>
+
+    <template id="tablet_code" name="Código de marcación">
+
+            <section class="text-center mt-3 mx-auto col-12 col-md-8"
+                     t-attf-data-overtime-status-url="/niupack/overtime/tablet/status/#{token_id}">
+                <h1 class="h3" t-out="row.employee_id.name"/>
+                <h2 t-if="action == 'in'" class="h5">QR de entrada</h2>
+                <h2 t-else="" class="h5">QR de salida</h2>
+                <div class="alert d-none" role="status" data-overtime-receipt=""/>
+                <img class="img-fluid mx-auto" width="320" height="320" alt="Código QR de marcación"
+                     t-attf-src="data:image/png;base64,#{png}"/>
+                <div class="d-flex justify-content-center flex-wrap gap-2 mb-3">
+                    <a class="btn btn-secondary btn-lg" t-attf-href="/niupack/overtime/tablet/#{row.section_id.id}">Cerrar QR</a>
+                    <form method="post" action="/niupack/overtime/tablet/code">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <input type="hidden" name="record_id" t-att-value="row.id"/>
+                        <button class="btn btn-primary btn-lg" name="action" t-att-value="action" type="submit">Generar otro QR</button>
+                    </form>
+                </div>
+            </section>
+    </template>
+</odoo>

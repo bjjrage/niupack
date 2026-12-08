@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="demo_jose_user" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">José Demo</field><field name="login">jose.overtime.demo</field>
+        <field name="tz">America/Asuncion</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_portal')])]"/>
+    </record>
+    <record id="demo_ana_user" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">Ana Demo</field><field name="login">ana.overtime.demo</field>
+        <field name="tz">America/Asuncion</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_portal')])]"/>
+    </record>
+    <record id="demo_production" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">Producción Demo</field><field name="login">produccion.overtime.demo</field>
+        <field name="tz">America/Asuncion</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('group_production')])]"/>
+    </record>
+    <record id="demo_tablet" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">Tablet Demo</field><field name="login">tablet.overtime.demo</field>
+        <field name="tz">America/Asuncion</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_portal'), ref('group_tablet')])]"/>
+    </record>
+    <record id="demo_admin" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">Administración Demo</field><field name="login">admin.overtime.demo</field>
+        <field name="tz">America/Asuncion</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('group_administration')])]"/>
+    </record>
+    <record id="demo_hr" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">RR. HH. Demo</field><field name="login">rrhh.overtime.demo</field>
+        <field name="tz">America/Asuncion</field>
+        <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('group_hr')])]"/>
+    </record>
+    <record id="demo_department" model="hr.department">
+        <field name="name">Troquelado Demo</field><field name="company_id" ref="base.main_company"/>
+    </record>
+    <record id="demo_section" model="niupack.overtime.section">
+        <field name="department_id" ref="demo_department"/><field name="company_id" ref="base.main_company"/>
+        <field name="production_ids" eval="[(4, ref('demo_production'))]"/>
+        <field name="tablet_ids" eval="[(4, ref('demo_tablet'))]"/>
+    </record>
+    <record id="demo_jose" model="hr.employee">
+        <field name="name">José Demo</field><field name="user_id" ref="demo_jose_user"/>
+        <field name="department_id" ref="demo_department"/><field name="company_id" ref="base.main_company"/>
+    </record>
+    <record id="demo_ana" model="hr.employee">
+        <field name="name">Ana Demo</field><field name="user_id" ref="demo_ana_user"/>
+        <field name="department_id" ref="demo_department"/><field name="company_id" ref="base.main_company"/>
+    </record>
+    <record id="salary_jose" model="niupack.overtime.pilot.salary">
+        <field name="employee_id" ref="demo_jose"/><field name="start_date">2020-01-01</field>
+        <field name="monthly_pyg">4000000</field>
+    </record>
+    <record id="salary_ana" model="niupack.overtime.pilot.salary">
+        <field name="employee_id" ref="demo_ana"/><field name="start_date">2020-01-01</field>
+        <field name="monthly_pyg">3200000</field>
+    </record>
+</odoo>

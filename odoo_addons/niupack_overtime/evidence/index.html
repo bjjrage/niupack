@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horas extra · Demo NIUPACK</title>
+<style>
+    body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; max-width: 1440px; padding: 1.5rem; color: #24212a; background: #faf9fb; }
+    h1,h2 { line-height: 1.2; }
+    main,section { display: grid; gap: 1rem; }
+    section { margin-top: 1rem; }
+    h2,h3 { margin: 0; }
+    .pair,.flow { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+    .flow { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    figure { margin: 0; padding: .65rem; background: white; border: 1px solid #e5e2e8; border-radius: .5rem; }
+    figcaption { margin-bottom: .5rem; font-weight: 600; }
+    img { display: block; width: 100%; height: auto; border-radius: .25rem; }
+    .mobile img { max-width: 393px; margin: auto; }
+    a:focus-visible { outline: 3px solid #714b67; outline-offset: 4px; }
+    @media (max-width: 760px) { .pair,.flow { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>Horas extra · Demo NIUPACK</h1>
+        <p>Troquelado Demo · José y Ana · Odoo 17 local</p>
+    </header>
+
+    <section aria-labelledby="demo">
+        <h2 id="demo">Piloto</h2>
+        <div class="flow">
+            <figure><figcaption>Producción · Autorizar en lote</figcaption><a href="escritorio-autorizacion.png"><img src="escritorio-autorizacion.png" alt="Formulario de autorización con José y Ana"></a></figure>
+            <figure><figcaption>Tablet · Dos autorizados</figcaption><a href="tablet-lista.png"><img src="tablet-lista.png" alt="Botones grandes de José y Ana"></a></figure>
+            <figure><figcaption>Tablet · QR temporal</figcaption><a href="tablet-qr.png"><img src="tablet-qr.png" alt="Código QR de entrada de José"></a></figure>
+            <figure class="mobile"><figcaption>Celular · Confirmar entrada</figcaption><a href="celular-confirmacion.png"><img src="celular-confirmacion.png" alt="Botón Confirmar entrada"></a></figure>
+            <figure class="mobile"><figcaption>Celular · Entrada registrada</figcaption><a href="celular-comprobante.png"><img src="celular-comprobante.png" alt="Comprobante de entrada con hora de Asunción"></a></figure>
+            <figure><figcaption>Tablet · Salida registrada</figcaption><a href="tablet-comprobante.png"><img src="tablet-comprobante.png" alt="Comprobante de salida consultado al servidor"></a></figure>
+        </div>
+    </section>
+
+    <section aria-labelledby="resultado">
+        <h2 id="resultado">Registro, corrección y cierre</h2>
+        <div class="flow">
+            <figure class="mobile"><figcaption>Celular · Acceso en el portal</figcaption><a href="celular-panel.png"><img src="celular-panel.png" alt="Acceso a Mis horas extra en el portal" loading="lazy"></a></figure>
+            <figure><figcaption>Administración · Corrección con historial</figcaption><a href="escritorio-formulario.png"><img src="escritorio-formulario.png" alt="Registro de Ana antes y después de corregir la salida" loading="lazy"></a></figure>
+            <figure><figcaption>RR. HH. · Aprobación y CSV</figcaption><a href="escritorio-cierre.png"><img src="escritorio-cierre.png" alt="Cierre mensual con totales y botón Exportar CSV" loading="lazy"></a></figure>
+        </div>
+    </section>
+
+    <section aria-labelledby="comparacion">
+        <h2 id="comparacion">Comparación con las vistas nativas locales</h2>
+        <div class="pair">
+            <figure><figcaption>Escritorio · Lista de Empleados</figcaption><a href="referencia-escritorio-lista.png"><img src="referencia-escritorio-lista.png" alt="Lista nativa de Empleados" loading="lazy"></a></figure>
+            <figure><figcaption>Escritorio · Registros de horas extra</figcaption><a href="escritorio-registros.png"><img src="escritorio-registros.png" alt="Lista nueva de registros de José y Ana" loading="lazy"></a></figure>
+            <figure><figcaption>Escritorio · Ficha del empleado</figcaption><a href="referencia-escritorio-formulario.png"><img src="referencia-escritorio-formulario.png" alt="Formulario nativo de Empleados" loading="lazy"></a></figure>
+            <figure><figcaption>Escritorio · Registro e historial de correcciones</figcaption><a href="escritorio-formulario.png"><img src="escritorio-formulario.png" alt="Formulario nuevo con marcación original e historial" loading="lazy"></a></figure>
+            <figure class="mobile"><figcaption>Celular · Portal nativo</figcaption><a href="referencia-celular-portal.png"><img src="referencia-celular-portal.png" alt="Navegación móvil del portal nativo" loading="lazy"></a></figure>
+            <figure class="mobile"><figcaption>Celular · Mis horas extra</figcaption><a href="celular-mis-horas.png"><img src="celular-mis-horas.png" alt="Marcación pendiente recuperada del servidor" loading="lazy"></a></figure>
+            <figure><figcaption>Tablet · Portal nativo</figcaption><a href="referencia-tablet-portal.png"><img src="referencia-tablet-portal.png" alt="Portal nativo abierto a tamaño tablet" loading="lazy"></a></figure>
+            <figure><figcaption>Tablet · Lista de Troquelado</figcaption><a href="tablet-lista.png"><img src="tablet-lista.png" alt="Pantalla nueva de la sección" loading="lazy"></a></figure>
+        </div>
+    </section>
+</main>
+</body>
+</html>

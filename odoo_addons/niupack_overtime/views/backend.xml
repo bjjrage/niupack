@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_record_tree" model="ir.ui.view">
+        <field name="name">niupack.overtime.record.tree</field>
+        <field name="model">niupack.overtime.record</field>
+        <field name="arch" type="xml">
+            <tree js_class="niupack_overtime_records" create="0" edit="0" delete="0" decoration-warning="state == 'pending'">
+                <field name="work_date" widget="niupack_date" column_invisible="not context.get('overtime_month')"/>
+                <field name="section_id"/>
+                <field name="employee_id"/>
+                <field name="effective_in" string="Entrada" widget="niupack_clock"/>
+                <field name="effective_out" string="Salida" widget="niupack_clock"/>
+                <field name="recorded_label"/>
+                <field name="payment_label" groups="niupack_overtime.group_hr"/>
+                <field name="recorded_seconds" optional="hide" sum="Total registrado (s)"/>
+                <field name="can_approve" column_invisible="True" groups="niupack_overtime.group_hr"/>
+                <field name="approved_at" string="Aprobar" widget="niupack_daily_approval" groups="niupack_overtime.group_hr"/>
+                <field name="state" widget="niupack_approval_status"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_record_form" model="ir.ui.view">
+        <field name="name">niupack.overtime.record.form</field>
+        <field name="model">niupack.overtime.record</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button type="object" name="action_export_approved" string="CSV de aprobados del mes" invisible="not approved_at" groups="niupack_overtime.group_administration"/>
+                    <button type="object" name="action_revoke" string="Revocar autorización" invisible="state != 'authorized'"
+                            groups="niupack_overtime.group_production"/>
+                    <field name="state" widget="statusbar" statusbar_visible="authorized,pending,closed,approved"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="employee_id" options="{'no_open': True}"/></h1></div>
+                    <group>
+                        <group string="Autorización">
+                            <field name="work_date"/><field name="section_id"/>
+                            <field name="planned_in_local"/><field name="planned_out_local"/><field name="authorized_by"/>
+                        </group>
+                        <group string="Marcación">
+                            <field name="entry_label"/><field name="exit_label"/>
+                            <field name="recorded_label"/><field name="reviewed_label"/><field name="approved_label"/>
+                        </group>
+                    </group>
+                    <group string="Aprobación" invisible="not approved_at"><field name="approved_at"/><field name="approved_by"/></group>
+                    <group string="Marcación original">
+                        <field name="original_in_label"/><field name="original_out_label"/>
+                    </group>
+                    <notebook groups="niupack_overtime.group_administration">
+                        <page string="Historial de aprobación">
+                            <field name="approval_history_label" nolabel="1"/>
+                        </page>
+                        <page string="Correcciones">
+                            <field name="correction_ids" readonly="1">
+                                <tree create="0" delete="0">
+                                    <field name="requested_by"/><field name="create_date"/>
+                                    <field name="reason"/><field name="state"/><field name="resolved_by"/>
+                                </tree>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_record_search" model="ir.ui.view">
+        <field name="name">niupack.overtime.record.search</field>
+        <field name="model">niupack.overtime.record</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="work_date"/><field name="section_id"/><field name="employee_id"/>
+                <filter name="date" string="Fecha" date="work_date"/>
+                <filter name="pending" string="Pendiente de salida" domain="[('state', '=', 'pending')]"/>
+                <filter name="approved" string="Aprobadas" domain="[('state', '=', 'approved')]"/>
+                <group expand="0" string="Agrupar por">
+                    <filter name="group_date" string="Fecha" context="{'group_by': 'work_date:day'}"/>
+                    <filter name="group_section" string="Sección" context="{'group_by': 'section_id'}"/>
+                    <filter name="group_employee" string="Empleado" context="{'group_by': 'employee_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_records" model="ir.actions.act_window">
+        <field name="name">Horas extra</field><field name="res_model">niupack.overtime.record</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <record id="view_batch_form" model="ir.ui.view">
+        <field name="name">niupack.overtime.batch.form</field>
+        <field name="model">niupack.overtime.batch</field>
+        <field name="arch" type="xml">
+            <form string="Autorizar horas extra">
+                <group>
+                    <field name="department_id" invisible="1"/><field name="company_id" invisible="1"/>
+                    <field name="section_id" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="work_date"/>
+                    <field name="start_time"/><field name="end_time"/>
+                    <field name="employee_ids" widget="many2many_checkboxes" invisible="not section_id" options="{'no_create': True}"
+                           domain="[('department_id', '=', department_id), ('company_id', '=', company_id), ('user_id', '!=', False)]"/>
+                </group>
+                <footer>
+                    <button type="object" name="action_authorize" string="Guardar" class="btn-primary"/>
+                    <button special="cancel" string="Cancelar" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_batch" model="ir.actions.act_window">
+        <field name="name">Autorizar en lote</field><field name="res_model">niupack.overtime.batch</field>
+        <field name="view_mode">form</field><field name="target">new</field>
+    </record>
+    <record id="action_decision" model="ir.actions.act_window">
+        <field name="name">Resolver corrección</field><field name="res_model">niupack.overtime.decision</field>
+        <field name="view_mode">form</field><field name="target">new</field>
+    </record>
+    <record id="view_decision_form" model="ir.ui.view">
+        <field name="name">niupack.overtime.decision.form</field>
+        <field name="model">niupack.overtime.decision</field>
+        <field name="arch" type="xml">
+            <form>
+                <group><field name="correction_id" readonly="1"/><field name="decision"/><field name="note"/></group>
+                <footer>
+                    <button type="object" name="action_resolve" string="Confirmar resolución" class="btn-primary"/>
+                    <button special="cancel" string="Cancelar" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_correction_tree" model="ir.ui.view">
+        <field name="name">niupack.overtime.correction.tree</field>
+        <field name="model">niupack.overtime.correction</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0" decoration-warning="state == 'requested'">
+                <field name="record_id"/><field name="requested_by"/><field name="create_date"/>
+                <field name="reason"/><field name="state" widget="badge"/><field name="resolved_by"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_correction_form" model="ir.ui.view">
+        <field name="name">niupack.overtime.correction.form</field>
+        <field name="model">niupack.overtime.correction</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button type="action" name="%(action_decision)d" string="Resolver" class="btn-primary"
+                            context="{'default_correction_id': id}" invisible="state != 'requested'" groups="niupack_overtime.group_hr"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group><field name="record_id"/><field name="requested_by"/><field name="reason"/></group>
+                    <group>
+                        <group string="Antes"><field name="before_in_label"/><field name="before_out_label"/></group>
+                        <group string="Solicitud"><field name="proposed_in_label"/><field name="proposed_out_label"/></group>
+                    </group>
+                    <group string="Resolución" invisible="state == 'requested'">
+                        <field name="resolved_by"/><field name="resolved_at_label"/><field name="decision_note"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_corrections" model="ir.actions.act_window">
+        <field name="name">Correcciones</field><field name="res_model">niupack.overtime.correction</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="view_month_tree" model="ir.ui.view">
+        <field name="name">niupack.overtime.month.tree</field>
+        <field name="model">niupack.overtime.month</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0">
+                <field name="start_date"/><field name="company_id"/><field name="closed_at_label"/><field name="closed_by"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_month_form" model="ir.ui.view">
+        <field name="name">niupack.overtime.month.form</field>
+        <field name="model">niupack.overtime.month</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <field name="closed_at" invisible="1"/>
+                    <button type="object" name="action_records" string="Ver registros"/>
+                    <button type="object" name="action_close" string="Aprobar mes" class="btn-primary" invisible="closed_at"
+                            groups="niupack_overtime.group_hr" confirm="¿Aprobar este mes de horas extra?"/>
+                    <button type="object" name="action_export" string="Exportar CSV" class="btn-primary" invisible="not closed_at"/>
+                </header>
+                <sheet>
+                    <group><field name="start_date"/><field name="company_id"/><field name="closed_at_label"/><field name="closed_by"/></group>
+                    <field name="summary_ids" readonly="1" invisible="not closed_at">
+                        <tree create="0" edit="0" delete="0">
+                            <field name="employee_id"/><field name="recorded_label"/><field name="approved_label"/>
+                        </tree>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_months" model="ir.actions.act_window">
+        <field name="name">Cierres mensuales</field><field name="res_model">niupack.overtime.month</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="view_section_tree" model="ir.ui.view">
+        <field name="name">niupack.overtime.section.tree</field><field name="model">niupack.overtime.section</field>
+        <field name="arch" type="xml"><tree delete="0"><field name="department_id"/><field name="company_id"/></tree></field>
+    </record>
+    <record id="view_section_form" model="ir.ui.view">
+        <field name="name">niupack.overtime.section.form</field><field name="model">niupack.overtime.section</field>
+        <field name="arch" type="xml">
+            <form delete="0"><sheet><group>
+                <field name="company_id"/><field name="department_id" domain="[('company_id', '=', company_id)]"/>
+                <field name="production_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                <field name="tablet_ids" widget="many2many_tags" options="{'no_create': True}"/>
+            </group></sheet></form>
+        </field>
+    </record>
+    <record id="action_sections" model="ir.actions.act_window">
+        <field name="name">Secciones</field><field name="res_model">niupack.overtime.section</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <menuitem id="menu_overtime" name="Horas extra" parent="hr.menu_hr_root" sequence="8"
+              groups="niupack_overtime.group_production,niupack_overtime.group_administration"/>
+    <menuitem id="menu_records" name="Registros" parent="menu_overtime" action="action_records" sequence="1"/>
+    <menuitem id="menu_batch" name="Autorizar en lote" parent="menu_overtime" action="action_batch" sequence="2"
+              groups="niupack_overtime.group_production"/>
+    <menuitem id="menu_corrections" name="Correcciones" parent="menu_overtime" action="action_corrections" sequence="3"
+              groups="niupack_overtime.group_administration"/>
+    <record id="menu_months" model="ir.ui.menu"><field name="name">Cierres mensuales</field><field name="parent_id" ref="menu_overtime"/><field name="active" eval="False"/></record>
+    <menuitem id="menu_sections" name="Secciones" parent="menu_overtime" action="action_sections" sequence="5"
+              groups="niupack_overtime.group_hr"/>
+</odoo>
